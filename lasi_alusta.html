@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suomalaisen lasin vuosikirja — Tekijäalusta</title>
+
+<!-- ============================================================
+  SUOMALAISEN LASIN VUOSIKIRJA — TEKIJÄALUSTA
+  Versio 1.0 · 2025–2026
+
+  Arkkitehtuuri:
+    • Yksi HTML-tiedosto, kaikki CSS ja JS sisällä
+    • localStorage tallentaa käyttäjät, teokset ja session
+    • Tuotantokäytössä localStorage → PostgreSQL (ks. lasi_schema.sql)
+    • CSS custom properties hallitsevat koko visuaalisen järjestelmän
+    • Sivut: Landing → Auth → Dashboard → Submit → Portfolio → Julkaisu → Admin
+
+  GDPR-vaatimukset:
+    • Nimenomainen suostumus rekisteröinnissä
+    • Käyttäjä voi viedä omat tietonsa (JSON)
+    • Käyttäjä voi poistaa tilinsä ja kaiken datansa
+    • Ei kolmannen osapuolen seurantaa
+    • Tiedot tallennetaan vain laitteen omaan muistiin (demo)
+============================================================ -->
+
+<style>
+/* ============================================================
+   CSS DESIGN SYSTEM — SUOMALAISEN LASIN VUOSIKIRJA
+   Kaikki muuttujat on määritelty tässä :root-lohkossa.
+   Muuta tähän, ei muualle.
+============================================================ */
+:root {
+  /* — VÄRIPALETTI — johdettu lasin ja suomalaisen talven estetiikasta — */
+  --c-void:         #070e1a;   /* Hyttiuunin varjo, syvä yö              */
+  --c-deep:         #0c1829;   /* Meriveden pohja                        */
+  --c-navy:         #132245;   /* Suomen talvi-ilta                      */
+  --c-cobalt:       #1648c8;   /* Lasi26-sininen, kylmä kirkkaus         */
+  --c-cobalt-hover: #2860e0;   /* Hover-tila                             */
+  --c-cobalt-dim:   #0f35a0;   /* Aktiivinen tila                        */
+  --c-cobalt-pale:  #dce8ff;   /* Vaalea korostin                        */
+  --c-amber:        #b8720a;   /* Sula lasi hyttitulessa                 */
+  --c-amber-warm:   #e8970f;   /* Kirkkaampi amber                       */
+  --c-amber-pale:   #fef3dc;   /* Vaalea amber                           */
+  --c-crystal:      #f6f4ef;   /* Kotimainen koivupaperi                 */
+  --c-ivory:        #edeae2;   /* Lievä varjo                            */
+  --c-stone:        #d4cfc6;   /* Hieman tummempi pinta                  */
+  --c-fog:          #9aaab8;   /* Huurtunut lasi                         */
+  --c-steel:        #5a6e80;   /* Harmaansininen                         */
+  --c-ink:          #1a2535;   /* Lähes musta teksti                     */
+  --c-success:      #176b40;
+  --c-success-pale: #e0f5eb;
+  --c-danger:       #9b2020;
+  --c-danger-pale:  #fde8e8;
+  --c-warning:      #8c5a05;
+  --c-warning-pale: #fef3dc;
+
+  /* — TYPOGRAFIA — */
+  --font-display: Georgia, 'Times New Roman', 'Palatino Linotype', serif;
+  --font-body:    'Trebuchet MS', Verdana, Geneva, Tahoma, sans-serif;
+  --font-mono:    'Courier New', Courier, monospace;
+
+  /* — TILANKÄYTTÖ — */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-10: 2.5rem;
+  --sp-12: 3rem;
+  --sp-16: 4rem;
+  --sp-24: 6rem;
+
+  /* — MUODOT — */
+  --r-sm: 2px;
+  --r-md: 4px;
+  --r-lg: 8px;
+  --r-xl: 14px;
+  --r-full: 999px;
+
+  /* — VIIVAT — */
+  --border:        1px solid rgba(180, 200, 220, 0.18);
+  --border-mid:    1px solid rgba(180, 200, 220, 0.35);
+  --border-strong: 1px solid rgba(180, 200, 220, 0.6);
+
+  /* — SIIRTYMÄT — */
+  --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --t-fast: 140ms;
+  --t-mid:  280ms;
+  --t-slow: 480ms;
+
+  /* — VARJOT — */
+  --shadow-card: 0 2px 12px rgba(7,14,26,0.14), 0 0 0 0.5px rgba(180,200,220,0.12);
+  --shadow-lift: 0 8px 32px rgba(7,14,26,0.22), 0 0 0 0.5px rgba(180,200,220,0.15);
+}
+
+/* ============================================================
+   PERUSASETUKSET
+============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 16px; scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--c-crystal);
+  color: var(--c-ink);
+  line-height: 1.65;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* — Kirjasintyyppiluokat — */
+.serif   { font-family: var(--font-display); }
+.mono    { font-family: var(--font-mono); }
+
+/* — Apuluokat — */
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.hidden  { display: none !important; }
+.truncate { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+/* — Scrollbar — */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--c-stone); border-radius: 2px; }
+
+/* ============================================================
+   PAINIKKEET
+============================================================ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  font-family: var(--font-body); font-size: 0.8125rem; font-weight: 400;
+  padding: var(--sp-2) var(--sp-5); border-radius: var(--r-sm);
+  border: 1px solid transparent; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+              border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+  text-decoration: none; white-space: nowrap; letter-spacing: 0.01em;
+  user-select: none;
+}
+.btn:focus-visible { outline: 2px solid var(--c-cobalt); outline-offset: 2px; }
+.btn:active { transform: scale(0.98); }
+
+.btn-primary {
+  background: var(--c-cobalt); color: #fff; border-color: var(--c-cobalt);
+}
+.btn-primary:hover { background: var(--c-cobalt-hover); border-color: var(--c-cobalt-hover); }
+
+.btn-outline {
+  background: transparent; color: var(--c-cobalt); border-color: var(--c-cobalt);
+}
+.btn-outline:hover { background: var(--c-cobalt-pale); }
+
+.btn-ghost {
+  background: transparent; color: var(--c-steel); border-color: var(--border-mid);
+}
+.btn-ghost:hover { background: var(--c-ivory); color: var(--c-ink); }
+
+.btn-danger {
+  background: transparent; color: var(--c-danger); border-color: var(--c-danger);
+}
+.btn-danger:hover { background: var(--c-danger-pale); }
+
+.btn-amber {
+  background: var(--c-amber); color: #fff; border-color: var(--c-amber);
+}
+.btn-amber:hover { background: var(--c-amber-warm); border-color: var(--c-amber-warm); }
+
+.btn-sm { font-size: 0.75rem; padding: var(--sp-1) var(--sp-3); }
+.btn-lg { font-size: 0.9375rem; padding: var(--sp-3) var(--sp-6); }
+.btn-block { width: 100%; }
+
+/* ============================================================
+   LOMAKE-ELEMENTIT
+============================================================ */
+.form-group { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-4); }
+.form-label { font-size: 0.75rem; color: var(--c-steel); letter-spacing: 0.04em; text-transform: uppercase; }
+.form-label .req { color: var(--c-cobalt); margin-left: 2px; }
+.form-input, .form-select, .form-textarea {
+  font-family: var(--font-body); font-size: 0.875rem; color: var(--c-ink);
+  background: #fff; border: 1px solid var(--c-stone);
+  border-radius: var(--r-sm); padding: var(--sp-2) var(--sp-3);
+  width: 100%; transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  outline: none; border-color: var(--c-cobalt);
+  box-shadow: 0 0 0 3px rgba(22, 72, 200, 0.12);
+}
+.form-textarea { min-height: 100px; resize: vertical; line-height: 1.6; }
+.form-hint { font-size: 0.75rem; color: var(--c-fog); }
+.form-error { font-size: 0.75rem; color: var(--c-danger); display: none; }
+.form-error.visible { display: block; }
+.form-check {
+  display: flex; align-items: flex-start; gap: var(--sp-2);
+  font-size: 0.8125rem; color: var(--c-steel); cursor: pointer;
+}
+.form-check input[type="checkbox"] {
+  width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px;
+  accent-color: var(--c-cobalt); cursor: pointer;
+}
+.char-count { font-size: 0.7rem; color: var(--c-fog); text-align: right; margin-top: 2px; }
+.char-count.warn { color: var(--c-amber); }
+.char-count.over { color: var(--c-danger); }
+
+/* — Tiedoston lataus — */
+.upload-zone {
+  border: 2px dashed var(--c-stone); border-radius: var(--r-lg);
+  padding: var(--sp-8); text-align: center; cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+  background: #fff;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--c-cobalt); background: var(--c-cobalt-pale);
+}
+.upload-zone input[type="file"] { display: none; }
+.upload-zone .upload-icon { font-size: 1.5rem; margin-bottom: var(--sp-2); color: var(--c-fog); }
+.upload-zone p { font-size: 0.8125rem; color: var(--c-steel); }
+.upload-zone small { font-size: 0.75rem; color: var(--c-fog); }
+.image-preview-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: var(--sp-2); margin-top: var(--sp-3);
+}
+.image-preview-item {
+  position: relative; aspect-ratio: 1; border-radius: var(--r-md); overflow: hidden;
+  background: var(--c-ivory);
+}
+.image-preview-item img { width: 100%; height: 100%; object-fit: cover; }
+.image-preview-item .remove-img {
+  position: absolute; top: 4px; right: 4px; width: 20px; height: 20px;
+  background: rgba(0,0,0,0.6); color: #fff; border: none; border-radius: 50%;
+  cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center;
+}
+.image-preview-item .img-label {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.5); color: #fff; font-size: 9px; padding: 2px 4px;
+}
+
+/* — Validointimerkki — */
+.validation-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.7rem; padding: 2px 8px; border-radius: var(--r-full);
+  font-family: var(--font-body);
+}
+.vb-ok     { background: var(--c-success-pale); color: var(--c-success); }
+.vb-warn   { background: var(--c-warning-pale); color: var(--c-warning); }
+.vb-error  { background: var(--c-danger-pale); color: var(--c-danger); }
+.vb-info   { background: var(--c-cobalt-pale); color: var(--c-cobalt); }
+
+/* ============================================================
+   KORTIT JA PANEELIT
+============================================================ */
+.card {
+  background: #fff; border-radius: var(--r-lg);
+  border: var(--border); box-shadow: var(--shadow-card);
+}
+.card-header {
+  padding: var(--sp-4) var(--sp-5); border-bottom: var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-body { padding: var(--sp-5); }
+.card-footer {
+  padding: var(--sp-3) var(--sp-5); border-top: var(--border);
+  background: var(--c-crystal); border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+.card-title {
+  font-family: var(--font-display); font-size: 1rem; color: var(--c-ink); font-weight: normal;
+}
+.stat-card {
+  background: var(--c-crystal); border-radius: var(--r-md); padding: var(--sp-4);
+  border: var(--border);
+}
+.stat-value {
+  font-family: var(--font-display); font-size: 1.75rem; color: var(--c-ink); line-height: 1;
+}
+.stat-label { font-size: 0.7rem; color: var(--c-steel); text-transform: uppercase; letter-spacing: 0.06em; margin-top: var(--sp-1); }
+
+/* — Teos-kortti — */
+.work-card {
+  background: #fff; border-radius: var(--r-lg); border: var(--border);
+  box-shadow: var(--shadow-card); overflow: hidden;
+  transition: box-shadow var(--t-mid) var(--ease), transform var(--t-mid) var(--ease);
+}
+.work-card:hover { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+.work-card-img {
+  aspect-ratio: 4/3; background: var(--c-ivory);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.work-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.work-card-img .no-img { color: var(--c-stone); font-size: 2rem; }
+.work-card-body { padding: var(--sp-4); }
+.work-card-title {
+  font-family: var(--font-display); font-size: 0.9375rem; color: var(--c-ink);
+  margin-bottom: var(--sp-1); font-weight: normal;
+}
+.work-card-meta { font-size: 0.75rem; color: var(--c-steel); }
+
+/* — Statusmerkki — */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.6875rem; padding: 2px 8px; border-radius: var(--r-full);
+  text-transform: uppercase; letter-spacing: 0.06em; font-weight: 400;
+}
+.sb-draft    { background: var(--c-ivory); color: var(--c-steel); border: 1px solid var(--c-stone); }
+.sb-pending  { background: var(--c-warning-pale); color: var(--c-warning); }
+.sb-valid    { background: var(--c-cobalt-pale); color: var(--c-cobalt); }
+.sb-approved { background: var(--c-success-pale); color: var(--c-success); }
+.sb-rejected { background: var(--c-danger-pale); color: var(--c-danger); }
+
+/* ============================================================
+   TOAST-ILMOITUKSET
+============================================================ */
+#toast-container {
+  position: fixed; top: var(--sp-5); right: var(--sp-5); z-index: 9999;
+  display: flex; flex-direction: column; gap: var(--sp-2);
+  pointer-events: none;
+}
+.toast {
+  min-width: 260px; max-width: 360px; padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md); font-size: 0.8125rem; line-height: 1.4;
+  box-shadow: var(--shadow-lift); pointer-events: auto;
+  animation: toastIn var(--t-mid) var(--ease);
+}
+@keyframes toastIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:none; } }
+.toast.success { background: var(--c-success-pale); color: var(--c-success); border: 1px solid rgba(23,107,64,0.2); }
+.toast.error   { background: var(--c-danger-pale); color: var(--c-danger); border: 1px solid rgba(155,32,32,0.2); }
+.toast.info    { background: var(--c-cobalt-pale); color: var(--c-cobalt); border: 1px solid rgba(22,72,200,0.2); }
+
+/* ============================================================
+   MODAALIT
+============================================================ */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(7,14,26,0.72);
+  backdrop-filter: blur(4px); z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--sp-4);
+  animation: fadeIn var(--t-mid) var(--ease);
+}
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+.modal {
+  background: #fff; border-radius: var(--r-xl); width: 100%; max-width: 520px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: var(--shadow-lift);
+  animation: slideUp var(--t-mid) var(--ease);
+}
+@keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+.modal-header {
+  padding: var(--sp-5) var(--sp-6); border-bottom: var(--border);
+  display: flex; align-items: flex-start; justify-content: space-between;
+}
+.modal-title { font-family: var(--font-display); font-size: 1.2rem; color: var(--c-ink); font-weight: normal; }
+.modal-close { background: none; border: none; cursor: pointer; color: var(--c-fog); font-size: 1.2rem; padding: 2px; border-radius: var(--r-sm); }
+.modal-close:hover { color: var(--c-ink); }
+.modal-body { padding: var(--sp-6); }
+.modal-footer { padding: var(--sp-4) var(--sp-6); border-top: var(--border); display: flex; gap: var(--sp-2); justify-content: flex-end; }
+
+/* — Auth-välilehdet — */
+.auth-tabs { display: flex; border-bottom: var(--border); margin-bottom: var(--sp-5); }
+.auth-tab {
+  padding: var(--sp-2) var(--sp-5); font-size: 0.8125rem; border: none; background: none;
+  cursor: pointer; color: var(--c-steel); border-bottom: 2px solid transparent;
+  margin-bottom: -1px; transition: color var(--t-fast), border-color var(--t-fast);
+  font-family: var(--font-body);
+}
+.auth-tab.active { color: var(--c-cobalt); border-bottom-color: var(--c-cobalt); }
+
+/* ============================================================
+   ASKELSIN (monivaiheinen lomake)
+============================================================ */
+.stepper {
+  display: flex; align-items: center; gap: 0; margin-bottom: var(--sp-6);
+  padding: var(--sp-4) var(--sp-5); background: var(--c-crystal); border-radius: var(--r-lg);
+}
+.step-item {
+  display: flex; align-items: center; flex: 1;
+}
+.step-dot {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 400; transition: all var(--t-mid);
+  background: var(--c-ivory); color: var(--c-steel); border: 1px solid var(--c-stone);
+}
+.step-dot.active { background: var(--c-cobalt); color: #fff; border-color: var(--c-cobalt); }
+.step-dot.done   { background: var(--c-success-pale); color: var(--c-success); border-color: var(--c-success); }
+.step-label { font-size: 0.6875rem; color: var(--c-steel); text-transform: uppercase; letter-spacing: 0.04em; margin-left: var(--sp-1); }
+.step-label.active { color: var(--c-cobalt); }
+.step-connector {
+  flex: 1; height: 1px; background: var(--c-stone);
+  margin: 0 var(--sp-1);
+}
+.step-connector.done { background: var(--c-success); }
+
+/* ============================================================
+   ETUSIVU (LANDING)
+============================================================ */
+#page-landing { background: var(--c-crystal); }
+
+.landing-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  padding: var(--sp-4) var(--sp-8); background: rgba(7,14,26,0.92);
+  backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: var(--border);
+}
+.landing-logo {
+  font-family: var(--font-display); font-size: 1.1rem; color: #fff; letter-spacing: -0.02em;
+}
+.landing-logo em { font-style: normal; color: var(--c-cobalt); }
+.landing-nav-links { display: flex; align-items: center; gap: var(--sp-3); }
+.landing-nav-links a {
+  color: rgba(255,255,255,0.65); font-size: 0.8125rem; text-decoration: none;
+  transition: color var(--t-fast);
+}
+.landing-nav-links a:hover { color: #fff; }
+
+/* — Hero — */
+.hero {
+  min-height: 100vh; background: var(--c-void);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: var(--sp-24) var(--sp-8) var(--sp-16);
+  text-align: center; position: relative; overflow: hidden;
+}
+/* Taustakuvio: lasin muotoinen SVG-geometria */
+.hero-bg {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  opacity: 0.08;
+}
+.hero-bg svg { width: 100%; height: 100%; }
+.hero-eyebrow {
+  font-size: 0.6875rem; color: var(--c-cobalt); text-transform: uppercase;
+  letter-spacing: 0.18em; margin-bottom: var(--sp-4);
+  animation: fadeUp 0.8s var(--ease) both;
+}
+.hero-title {
+  font-family: var(--font-display); font-size: clamp(2.5rem, 7vw, 5.5rem);
+  color: #fff; font-weight: normal; line-height: 1.08; letter-spacing: -0.02em;
+  max-width: 860px; margin-bottom: var(--sp-4);
+  animation: fadeUp 0.8s 0.1s var(--ease) both;
+}
+.hero-title em { font-style: normal; color: var(--c-cobalt); }
+.hero-sub {
+  font-size: clamp(0.9rem, 2vw, 1.0625rem); color: rgba(255,255,255,0.5);
+  max-width: 540px; line-height: 1.7; margin-bottom: var(--sp-8);
+  animation: fadeUp 0.8s 0.2s var(--ease) both;
+}
+.hero-cta {
+  display: flex; gap: var(--sp-3); flex-wrap: wrap; justify-content: center;
+  animation: fadeUp 0.8s 0.3s var(--ease) both;
+}
+@keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+
+/* — Julkaisuvuosi-indikaattori — */
+.year-indicator {
+  position: absolute; bottom: var(--sp-8); right: var(--sp-8);
+  font-family: var(--font-display); font-size: 6rem; line-height: 1;
+  color: rgba(255,255,255,0.04); font-weight: normal; letter-spacing: -0.04em;
+  pointer-events: none; user-select: none;
+}
+
+/* — Historia-osio — */
+.section-about {
+  padding: var(--sp-24) var(--sp-8); max-width: 1100px; margin: 0 auto;
+}
+.section-label {
+  font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.16em;
+  color: var(--c-cobalt); margin-bottom: var(--sp-3);
+}
+.section-heading {
+  font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2.25rem);
+  color: var(--c-ink); font-weight: normal; margin-bottom: var(--sp-6);
+}
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); align-items: start; }
+.about-body { font-size: 0.9375rem; color: var(--c-steel); line-height: 1.8; }
+.about-body p + p { margin-top: var(--sp-4); }
+
+/* — Vuosikerta-aikajana — */
+.timeline { display: flex; flex-direction: column; gap: 0; }
+.tl-item {
+  display: flex; gap: var(--sp-4); padding: var(--sp-3) 0;
+  border-bottom: var(--border); position: relative;
+}
+.tl-item:last-child { border-bottom: none; }
+.tl-year {
+  font-family: var(--font-display); font-size: 1rem; color: var(--c-cobalt);
+  width: 48px; flex-shrink: 0; font-weight: normal; padding-top: 2px;
+}
+.tl-content { flex: 1; }
+.tl-title { font-size: 0.875rem; color: var(--c-ink); margin-bottom: 2px; }
+.tl-desc { font-size: 0.8rem; color: var(--c-steel); line-height: 1.5; }
+
+/* — Miten toimii -osio — */
+.how-section {
+  background: var(--c-deep); padding: var(--sp-24) var(--sp-8);
+}
+.how-inner { max-width: 1100px; margin: 0 auto; }
+.how-section .section-label { color: var(--c-fog); }
+.how-section .section-heading { color: #fff; }
+.steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-6); }
+.how-step {
+  padding: var(--sp-5);
+  border: var(--border); border-radius: var(--r-lg);
+  background: rgba(255,255,255,0.04);
+}
+.how-step-num {
+  font-family: var(--font-display); font-size: 2rem; color: var(--c-cobalt);
+  line-height: 1; margin-bottom: var(--sp-3); font-weight: normal;
+}
+.how-step-title { font-size: 0.9375rem; color: #fff; margin-bottom: var(--sp-2); }
+.how-step-desc { font-size: 0.8125rem; color: var(--c-fog); line-height: 1.6; }
+
+/* — CTA-osio — */
+.cta-section {
+  padding: var(--sp-24) var(--sp-8); text-align: center;
+  background: linear-gradient(to bottom, var(--c-crystal), var(--c-ivory));
+}
+.cta-section .section-heading { margin-bottom: var(--sp-3); }
+.cta-section p { font-size: 0.9375rem; color: var(--c-steel); max-width: 480px; margin: 0 auto var(--sp-6); }
+
+/* — Alatunniste — */
+.landing-footer {
+  background: var(--c-void); padding: var(--sp-8);
+  text-align: center;
+}
+.landing-footer-logo { font-family: var(--font-display); color: #fff; font-size: 1rem; margin-bottom: var(--sp-3); }
+.landing-footer-logo em { font-style: normal; color: var(--c-cobalt); }
+.landing-footer p { font-size: 0.75rem; color: rgba(255,255,255,0.25); line-height: 1.7; }
+
+/* ============================================================
+   SOVELLUSKUORI (kirjautunut käyttäjä)
+============================================================ */
+#page-app { display: none; min-height: 100vh; background: var(--c-crystal); }
+#page-app.visible { display: flex; }
+
+/* — Sivupalkki — */
+.sidebar {
+  width: 220px; flex-shrink: 0; background: var(--c-deep);
+  display: flex; flex-direction: column;
+  position: sticky; top: 0; height: 100vh;
+  overflow-y: auto;
+}
+.sidebar-brand {
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  border-bottom: var(--border);
+}
+.sidebar-logo {
+  font-family: var(--font-display); font-size: 1.1rem; color: #fff; letter-spacing: -0.02em;
+}
+.sidebar-logo em { font-style: normal; color: var(--c-cobalt); }
+.sidebar-sub { font-size: 0.6875rem; color: rgba(255,255,255,0.3); margin-top: 2px; letter-spacing: 0.04em; }
+
+.sidebar-nav { flex: 1; padding: var(--sp-3) 0; }
+.nav-section-label {
+  font-size: 0.6rem; color: rgba(255,255,255,0.2); text-transform: uppercase;
+  letter-spacing: 0.1em; padding: var(--sp-4) var(--sp-5) var(--sp-1);
+}
+.nav-item {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-5); cursor: pointer; font-size: 0.8125rem;
+  color: rgba(255,255,255,0.55); border-left: 2px solid transparent;
+  transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast);
+  text-decoration: none; border-radius: 0;
+  user-select: none;
+}
+.nav-item:hover { color: rgba(255,255,255,0.88); background: rgba(255,255,255,0.05); }
+.nav-item.active {
+  color: #fff; background: rgba(22,72,200,0.2);
+  border-left-color: var(--c-cobalt);
+}
+.nav-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+.nav-badge {
+  margin-left: auto; background: var(--c-cobalt); color: #fff;
+  font-size: 0.6rem; padding: 1px 6px; border-radius: var(--r-full);
+}
+.nav-badge.amber { background: var(--c-amber); }
+
+.sidebar-user {
+  padding: var(--sp-4) var(--sp-5); border-top: var(--border);
+}
+.sidebar-user-name { font-size: 0.8125rem; color: rgba(255,255,255,0.8); margin-bottom: 2px; }
+.sidebar-user-role { font-size: 0.7rem; color: rgba(255,255,255,0.35); }
+.sidebar-user-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.sidebar-user-actions .btn { font-size: 0.7rem; padding: 2px 8px; }
+
+/* — Pääsisältö — */
+.main-content { flex: 1; min-width: 0; overflow-y: auto; }
+.page-header {
+  padding: var(--sp-6) var(--sp-8) var(--sp-4);
+  border-bottom: var(--border); background: rgba(255,255,255,0.6);
+  backdrop-filter: blur(4px);
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4);
+}
+.page-title-group { min-width: 0; }
+.page-title {
+  font-family: var(--font-display); font-size: 1.4rem; color: var(--c-ink);
+  font-weight: normal; line-height: 1.2;
+}
+.page-subtitle { font-size: 0.8125rem; color: var(--c-steel); margin-top: 2px; }
+.page-actions { display: flex; gap: var(--sp-2); flex-shrink: 0; }
+.page-body { padding: var(--sp-6) var(--sp-8); }
+
+/* — Sisältösivujen näyttö/piilotus — */
+.app-page { display: none; }
+.app-page.active { display: block; }
+
+/* ============================================================
+   KOJELAUTA
+============================================================ */
+.dashboard-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--sp-4); margin-bottom: var(--sp-6);
+}
+.deadline-bar {
+  background: #fff; border: var(--border); border-radius: var(--r-lg);
+  padding: var(--sp-4) var(--sp-5); margin-bottom: var(--sp-6);
+}
+.deadline-label { font-size: 0.75rem; color: var(--c-steel); margin-bottom: var(--sp-2); }
+.deadline-title { font-family: var(--font-display); font-size: 0.9375rem; color: var(--c-ink); margin-bottom: var(--sp-3); }
+.progress-track { height: 4px; background: var(--c-ivory); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--c-cobalt); border-radius: 2px; transition: width 0.6s var(--ease); }
+.deadline-meta { display: flex; justify-content: space-between; margin-top: var(--sp-2); font-size: 0.75rem; color: var(--c-steel); }
+
+.dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--sp-4); }
+.activity-list { display: flex; flex-direction: column; gap: 0; }
+.activity-item {
+  display: flex; gap: var(--sp-3); padding: var(--sp-3) 0;
+  border-bottom: var(--border);
+}
+.activity-item:last-child { border-bottom: none; }
+.activity-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+.activity-text { font-size: 0.8125rem; color: var(--c-steel); flex: 1; }
+.activity-time { font-size: 0.75rem; color: var(--c-stone); white-space: nowrap; }
+.quick-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
+.qa-btn {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md);
+  border: var(--border); background: #fff; cursor: pointer; text-align: left;
+  font-family: var(--font-body); font-size: 0.8125rem; color: var(--c-ink);
+  transition: all var(--t-fast);
+}
+.qa-btn:hover { border-color: var(--c-cobalt); background: var(--c-cobalt-pale); color: var(--c-cobalt); }
+.qa-btn svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--c-cobalt); }
+
+/* ============================================================
+   TEOSTEN SYÖTTÖ (MULTI-STEP)
+============================================================ */
+.submit-step { display: none; }
+.submit-step.active { display: block; }
+
+.technique-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--sp-2); }
+.technique-chip {
+  padding: var(--sp-2) var(--sp-3); border: var(--border-mid); border-radius: var(--r-full);
+  font-size: 0.8rem; cursor: pointer; text-align: center; transition: all var(--t-fast);
+  background: #fff; color: var(--c-steel); user-select: none;
+}
+.technique-chip:hover { border-color: var(--c-cobalt); color: var(--c-cobalt); }
+.technique-chip.selected { background: var(--c-cobalt); color: #fff; border-color: var(--c-cobalt); }
+
+.gdpr-box {
+  background: var(--c-cobalt-pale); border: 1px solid rgba(22,72,200,0.25);
+  border-radius: var(--r-lg); padding: var(--sp-5); margin-bottom: var(--sp-4);
+}
+.gdpr-box-title {
+  font-size: 0.875rem; color: var(--c-cobalt); font-weight: 400; margin-bottom: var(--sp-3);
+  display: flex; align-items: center; gap: var(--sp-2);
+}
+.gdpr-box-text { font-size: 0.8125rem; color: var(--c-steel); line-height: 1.65; margin-bottom: var(--sp-3); }
+
+/* ============================================================
+   PORTFOLIO-NÄKYMÄ
+============================================================ */
+.portfolio-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp-4);
+}
+.empty-state {
+  text-align: center; padding: var(--sp-16) var(--sp-8);
+  color: var(--c-steel);
+}
+.empty-state svg { width: 48px; height: 48px; margin: 0 auto var(--sp-4); color: var(--c-stone); display: block; }
+.empty-state h3 { font-family: var(--font-display); font-weight: normal; color: var(--c-ink); margin-bottom: var(--sp-2); }
+.empty-state p { font-size: 0.875rem; }
+
+/* ============================================================
+   JULKAISUKANDITAATIT
+============================================================ */
+.pub-candidates-list { display: flex; flex-direction: column; gap: var(--sp-4); }
+.pub-item {
+  background: #fff; border: var(--border); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card); overflow: hidden;
+  display: grid; grid-template-columns: 120px 1fr auto; gap: 0;
+}
+.pub-item-img {
+  background: var(--c-ivory); display: flex; align-items: center;
+  justify-content: center; min-height: 120px;
+}
+.pub-item-img img { width: 100%; height: 100%; object-fit: cover; }
+.pub-item-body { padding: var(--sp-4); }
+.pub-item-title { font-family: var(--font-display); font-size: 1rem; color: var(--c-ink); margin-bottom: var(--sp-1); font-weight: normal; }
+.pub-item-author { font-size: 0.8rem; color: var(--c-cobalt); margin-bottom: var(--sp-2); }
+.pub-item-desc { font-size: 0.8125rem; color: var(--c-steel); line-height: 1.55; }
+.pub-item-actions { padding: var(--sp-3); border-left: var(--border); display: flex; flex-direction: column; gap: var(--sp-2); align-items: center; justify-content: center; }
+
+/* ============================================================
+   PROFIILI
+============================================================ */
+.profile-header {
+  display: flex; gap: var(--sp-5); align-items: flex-start; margin-bottom: var(--sp-6);
+}
+.profile-avatar {
+  width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0;
+  background: var(--c-navy); display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: 1.5rem; color: #fff;
+}
+.profile-meta { flex: 1; }
+.profile-name { font-family: var(--font-display); font-size: 1.2rem; color: var(--c-ink); font-weight: normal; }
+.profile-role { font-size: 0.8125rem; color: var(--c-steel); margin-top: 2px; }
+.gdpr-section {
+  background: var(--c-amber-pale); border: 1px solid rgba(184,114,10,0.2);
+  border-radius: var(--r-lg); padding: var(--sp-5);
+}
+.gdpr-section-title { font-size: 0.875rem; color: var(--c-amber); margin-bottom: var(--sp-3); display: flex; gap: var(--sp-2); align-items: center; }
+.gdpr-rights { display: flex; flex-direction: column; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.gdpr-right { display: flex; gap: var(--sp-3); align-items: flex-start; }
+.gdpr-right-icon { color: var(--c-amber); font-size: 0.875rem; flex-shrink: 0; margin-top: 1px; }
+.gdpr-right-body { font-size: 0.8125rem; color: var(--c-steel); }
+.gdpr-right-title { color: var(--c-ink); font-weight: 400; display: block; margin-bottom: 1px; }
+
+/* ============================================================
+   ADMIN-PANEELI
+============================================================ */
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.admin-table th {
+  text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--c-steel); padding: var(--sp-2) var(--sp-3); border-bottom: var(--border-mid);
+  font-weight: 400; white-space: nowrap;
+}
+.admin-table td { padding: var(--sp-3); border-bottom: var(--border); color: var(--c-ink); vertical-align: middle; }
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-table tr:hover td { background: var(--c-crystal); }
+.admin-table .action-cell { display: flex; gap: var(--sp-1); }
+
+/* ============================================================
+   YKSITYISYYSKÄYTÄNTÖ
+============================================================ */
+.privacy-content { max-width: 640px; }
+.privacy-content h3 { font-family: var(--font-display); font-size: 1rem; color: var(--c-ink); margin: var(--sp-5) 0 var(--sp-2); font-weight: normal; }
+.privacy-content h3:first-child { margin-top: 0; }
+.privacy-content p { font-size: 0.875rem; color: var(--c-steel); line-height: 1.7; margin-bottom: var(--sp-3); }
+.privacy-content ul { margin: 0 0 var(--sp-3) var(--sp-5); }
+.privacy-content li { font-size: 0.875rem; color: var(--c-steel); line-height: 1.7; }
+
+/* ============================================================
+   MEDIAN KYSELYT
+============================================================ */
+@media (max-width: 900px) {
+  .sidebar { width: 180px; }
+  .about-grid { grid-template-columns: 1fr; gap: var(--sp-8); }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .pub-item { grid-template-columns: 90px 1fr; }
+  .pub-item-actions { grid-column: 1/-1; flex-direction: row; border-left: none; border-top: var(--border); }
+}
+@media (max-width: 640px) {
+  .sidebar { display: none; }
+  .page-body { padding: var(--sp-4); }
+  .hero-title { font-size: 2rem; }
+  .portfolio-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================================================
+  TOAST-ILMOITUKSET
+====================================================== -->
+<div id="toast-container" role="status" aria-live="polite"></div>
+
+<!-- ======================================================
+  SIVU 1: ETUSIVU (LANDING)
+====================================================== -->
+<div id="page-landing">
+
+  <!-- Navigaatio -->
+  <nav class="landing-nav">
+    <div class="landing-logo">LASI<em>26</em></div>
+    <div class="landing-nav-links">
+      <a href="#historia" onclick="scrollToId('historia')">Historia</a>
+      <a href="#miten" onclick="scrollToId('miten')">Miten toimii</a>
+      <a href="#tietosuoja" onclick="scrollToId('tietosuoja')">Tietosuoja</a>
+      <button class="btn btn-outline btn-sm" onclick="openAuth('login')">Kirjaudu</button>
+      <button class="btn btn-primary btn-sm" onclick="openAuth('register')">Luo tili</button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <!-- Abstrakti taustakuvio (lasin muoto) -->
+    <div class="hero-bg">
+      <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+        <circle cx="200" cy="200" r="180" fill="none" stroke="white" stroke-width="0.5"/>
+        <circle cx="200" cy="200" r="120" fill="none" stroke="white" stroke-width="0.5"/>
+        <circle cx="1000" cy="600" r="250" fill="none" stroke="white" stroke-width="0.5"/>
+        <circle cx="1000" cy="600" r="160" fill="none" stroke="white" stroke-width="0.5"/>
+        <circle cx="600" cy="400" r="300" fill="none" stroke="white" stroke-width="0.3"/>
+        <line x1="0" y1="400" x2="1200" y2="400" stroke="white" stroke-width="0.3"/>
+        <line x1="600" y1="0" x2="600" y2="800" stroke="white" stroke-width="0.3"/>
+        <polygon points="600,100 850,500 350,500" fill="none" stroke="white" stroke-width="0.4"/>
+        <polygon points="600,700 350,300 850,300" fill="none" stroke="white" stroke-width="0.4"/>
+      </svg>
+    </div>
+    <div class="hero-eyebrow">Suomalaisen lasin vuosikirja 2026</div>
+    <h1 class="hero-title serif">Tee työsi näkyväksi.<br>Jää<em> lasihistoriaan.</em></h1>
+    <p class="hero-sub">
+      Tekijäalusta, jossa lasinpuhaltajat, muotoilijat ja lasitaiteilijat voivat
+      tallentaa vuoden 2025 tuotantonsa ja hakea mukaan vuosikirjan julkaisuun.
+    </p>
+    <div class="hero-cta">
+      <button class="btn btn-primary btn-lg" onclick="openAuth('register')">
+        Luo tekijäprofiili — ilmainen
+      </button>
+      <button class="btn btn-ghost btn-lg" style="color:rgba(255,255,255,0.7);border-color:rgba(255,255,255,0.2)" onclick="scrollToId('miten')">
+        Lue lisää ↓
+      </button>
+    </div>
+    <div class="year-indicator serif">2026</div>
+  </section>
+
+  <!-- Historia -->
+  <section class="section-about" id="historia">
+    <div class="about-grid">
+      <div>
+        <div class="section-label">Historia &amp; perinne</div>
+        <h2 class="section-heading serif">Suomalainen lasi — maailmankuulua muotoilua</h2>
+        <div class="about-body">
+          <p>
+            Suomalainen lasi saavutti kansainvälistä mainetta erityisesti 1950- ja 60-luvuilla,
+            kun Tapio Wirkkala, Timo Sarpaneva ja Kaj Franck loivat teoksia, jotka muuttivat
+            käsityksen lasin mahdollisuuksista. Nuutajärven 200-vuotinen perinne ja Riihimäen
+            teollisuuslasi muodostivat yhdessä ainutlaatuisen ekosysteemin.
+          </p>
+          <p>
+            Suomalaisen lasin vuosikirja on julkaistu vuodesta 2014 lähtien. Se kokoaa
+            vuosittain uudet teokset, taiteilijatarinat ja lasimuseotoiminnan yksiin kansiin.
+            Kirja toimitetaan vapaaehtoistyönä — rakkaudesta lasiin.
+          </p>
+          <p>
+            Tämä alusta rakentaa vuosikirjan 2026 digitaalisesti: tekijät syöttävät
+            tiedot suoraan järjestelmään, josta automaattinen taitto rakentaa kirjan.
+          </p>
+        </div>
+      </div>
+      <div>
+        <div class="section-label">Vuosikirjat 2014–2025</div>
+        <div class="timeline">
+          <div class="tl-item"><div class="tl-year serif">2014</div><div class="tl-content"><div class="tl-title">Nuutajärvi-erityisnumero</div><div class="tl-desc">Yli 220-vuotiaan tehtaan sulkeminen — muistojen ja uuden alun numero</div></div></div>
+          <div class="tl-item"><div class="tl-year serif">2015</div><div class="tl-content"><div class="tl-title">SLMY:n 30-vuotisjuhlavuosi</div><div class="tl-desc">Lasimuseon ystäväyhdistyksen historia ja lasikeräilyn kulttuuri</div></div></div>
+          <div class="tl-item"><div class="tl-year serif">2016</div><div class="tl-content"><div class="tl-title">Studiolasi ja puristelasi</div><div class="tl-desc">Lasimuseota 55 vuotta — kokoelmien vaiheita</div></div></div>
+          <div class="tl-item"><div class="tl-year serif">2017</div><div class="tl-content"><div class="tl-title">Erkki Vesanto &amp; Aalto-sarja</div><div class="tl-desc">Alvar Aallon lasisuunnittelun kolme aaltoa</div></div></div>
+          <div class="tl-item"><div class="tl-year serif">2019</div><div class="tl-content"><div class="tl-title">Oiva Toikka in memoriam</div><div class="tl-desc">Värilasin mestari 1931–2019</div></div></div>
+          <div class="tl-item"><div class="tl-year serif">2022</div><div class="tl-content"><div class="tl-title">Björn Weckström &amp; mosaiikkilasi</div><div class="tl-desc">Dalle de verre — Suomessa lähes tuntematon tekniikka</div></div></div>
+          <div class="tl-item"><div class="tl-year serif">2025</div><div class="tl-content"><div class="tl-title">LASI25 — 25. vuosikerta</div><div class="tl-desc">Nanny Still &amp; Pro vitrea -palkinnon 10-vuotisjuhla</div></div></div>
+          <div class="tl-item"><div class="tl-year serif" style="color:var(--c-amber)">2026</div><div class="tl-content"><div class="tl-title" style="color:var(--c-amber)">LASI26 — tämä julkaisu</div><div class="tl-desc">Ensimmäinen digitaalisesti hallittu vuosikirja</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Miten toimii -->
+  <section class="how-section" id="miten">
+    <div class="how-inner">
+      <div class="section-label">Prosessi</div>
+      <h2 class="section-heading serif">Miten tekijäalusta toimii</h2>
+      <div class="steps-grid">
+        <div class="how-step">
+          <div class="how-step-num serif">01</div>
+          <div class="how-step-title">Luo profiili</div>
+          <div class="how-step-desc">Rekisteröidy GDPR-yhteensopivasti. Profiilisi rakentaa samalla digitaalisen portfolion.</div>
+        </div>
+        <div class="how-step">
+          <div class="how-step-num serif">02</div>
+          <div class="how-step-title">Syötä teoksesi</div>
+          <div class="how-step-desc">Lataa kuvat (min. 300 DPI), kirjoita kuvaus ja valitse tekniikat. Järjestelmä validoi laadun automaattisesti.</div>
+        </div>
+        <div class="how-step">
+          <div class="how-step-num serif">03</div>
+          <div class="how-step-title">Toimitus valitsee</div>
+          <div class="how-step-desc">Toimituskunta arvioi teokset. Hyväksytyt siirtyvät automaattiseen taittojonoon.</div>
+        </div>
+        <div class="how-step">
+          <div class="how-step-num serif">04</div>
+          <div class="how-step-title">Julkaisu</div>
+          <div class="how-step-desc">Kirja julkaistaan digitaalisesti ja tilattavana kovakantisena painoksena. Portfoliosi pysyy elävänä joka vuosi.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tietosuoja-indikaattori -->
+  <section class="cta-section" id="tietosuoja">
+    <div class="section-label">Tietosuoja &amp; GDPR</div>
+    <h2 class="section-heading serif">Datasi on sinun</h2>
+    <p>
+      Keräämme vain tarvittavat tiedot. Voit viedä kaiken datasi JSON-muodossa,
+      muokata profiiliasi tai poistaa tilisi ja kaikki tietosi koska tahansa.
+      Emme myy tietoja kolmansille osapuolille.
+    </p>
+    <button class="btn btn-primary btn-lg" onclick="openAuth('register')">
+      Liity mukaan — se on ilmainen
+    </button>
+  </section>
+
+  <!-- Alatunniste -->
+  <footer class="landing-footer">
+    <div class="landing-footer-logo serif">LASI<em>26</em></div>
+    <p>
+      Suomalaisen lasin vuosikirja · Julkaisija: Suomen lasimuseon ystävät ry, Riihimäki<br>
+      ISSN 2342-3722 · © 2025 Suomen lasimuseon ystävät ry, kirjoittajat ja kuvaajat<br>
+      Tekijäalusta v1.0 · Toimii selaimessasi — data tallennetaan vain laitteellesi (demo)
+    </p>
+  </footer>
+</div><!-- /page-landing -->
+
+
+<!-- ======================================================
+  MODAALI: KIRJAUTUMINEN / REKISTERÖINTI
+====================================================== -->
+<div id="auth-modal" class="modal-overlay hidden">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Kirjautuminen">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title serif" id="auth-modal-title">Liity tekijöihin</div>
+        <div style="font-size:0.75rem;color:var(--c-steel);margin-top:2px">Suomalaisen lasin vuosikirja 2026</div>
+      </div>
+      <button class="modal-close" onclick="closeAuth()" aria-label="Sulje">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-register" onclick="switchAuthTab('register')">Rekisteröidy</button>
+        <button class="auth-tab" id="tab-login" onclick="switchAuthTab('login')">Kirjaudu sisään</button>
+      </div>
+
+      <!-- Rekisteröintilomake -->
+      <div id="form-register">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)">
+          <div class="form-group">
+            <label class="form-label">Etunimi <span class="req">*</span></label>
+            <input class="form-input" id="reg-first" type="text" placeholder="Etunimi" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sukunimi <span class="req">*</span></label>
+            <input class="form-input" id="reg-last" type="text" placeholder="Sukunimi" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sähköpostiosoite <span class="req">*</span></label>
+          <input class="form-input" id="reg-email" type="email" placeholder="nimi@sahkoposti.fi" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Salasana <span class="req">*</span></label>
+          <input class="form-input" id="reg-password" type="password" placeholder="Vähintään 8 merkkiä" required>
+          <span class="form-hint">Vähintään 8 merkkiä. Tallennusta vain tällä laitteella (demo).</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Roolisi lasialalla</label>
+          <select class="form-select" id="reg-role">
+            <option value="">— Valitse —</option>
+            <option value="lasinpuhaltaja">Lasinpuhaltaja</option>
+            <option value="muotoilija">Muotoilija</option>
+            <option value="lasitaiteilija">Lasitaiteilija</option>
+            <option value="tutkija">Tutkija / kirjoittaja</option>
+            <option value="keräilijä">Keräilijä</option>
+            <option value="muu">Muu</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Toimipaikka / kaupunki</label>
+          <input class="form-input" id="reg-city" type="text" placeholder="esim. Nuutajärvi, Tampere…">
+        </div>
+
+        <!-- GDPR-suostumukset -->
+        <div class="gdpr-box" style="margin-bottom:var(--sp-4)">
+          <div class="gdpr-box-title">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1"/><line x1="7" y1="5" x2="7" y2="9" stroke="currentColor" stroke-width="1"/><circle cx="7" cy="3.5" r="0.5" fill="currentColor"/></svg>
+            Tietosuoja &amp; GDPR (EU 2016/679)
+          </div>
+          <div class="gdpr-box-text">
+            Tallennamme nimesi, sähköpostisi, roolisi ja syöttämäsi teosdatan yksinomaan
+            vuosikirjan toimituksellisia tarkoituksia varten. Data tallennetaan tässä demossa
+            selaimesi omaan muistiin (localStorage). Tuotannossa data siirtyy salattuun
+            PostgreSQL-tietokantaan EU:n alueella.
+          </div>
+          <div style="display:flex;flex-direction:column;gap:var(--sp-2)">
+            <label class="form-check">
+              <input type="checkbox" id="gdpr-consent-1" required>
+              <span>Hyväksyn, että tietojani käytetään vuosikirja 2026:n toimitusprosessissa. <span class="req">*</span></span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" id="gdpr-consent-2" required>
+              <span>Olen lukenut <a href="#" onclick="showPrivacy();return false;" style="color:var(--c-cobalt)">tietosuojakäytännön</a> ja hyväksyn sen. <span class="req">*</span></span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" id="gdpr-consent-3">
+              <span>Haluan saada sähköpostia vuosikirjaan liittyvistä tiedotteista (valinnainen).</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-error" id="reg-error"></div>
+        <button class="btn btn-primary btn-block btn-lg" onclick="doRegister()">
+          Luo tili ja aloita →
+        </button>
+        <p style="font-size:0.75rem;color:var(--c-fog);text-align:center;margin-top:var(--sp-3)">
+          Rekisteröitymällä saat oikeuden viedä tietosi, muokata niitä ja poistaa tilisi koska tahansa.
+        </p>
+      </div>
+
+      <!-- Kirjautumislomake -->
+      <div id="form-login" class="hidden">
+        <div class="form-group">
+          <label class="form-label">Sähköpostiosoite</label>
+          <input class="form-input" id="login-email" type="email" placeholder="nimi@sahkoposti.fi">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Salasana</label>
+          <input class="form-input" id="login-password" type="password" placeholder="Salasana">
+        </div>
+        <div class="form-error" id="login-error"></div>
+        <button class="btn btn-primary btn-block btn-lg" onclick="doLogin()">
+          Kirjaudu sisään →
+        </button>
+        <div style="text-align:center;margin-top:var(--sp-4)">
+          <button class="btn btn-ghost btn-sm" onclick="loginAsDemo()">
+            Kokeile demona (ei rekisteröintiä)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div><!-- /auth-modal -->
+
+
+<!-- ======================================================
+  SIVU 2: SOVELLUS (kirjautunut käyttäjä)
+====================================================== -->
+<div id="page-app">
+
+  <!-- Sivupalkki -->
+  <aside class="sidebar" role="navigation" aria-label="Päänavigaatio">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo serif">LASI<em>26</em></div>
+      <div class="sidebar-sub">Tekijäalusta</div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Päävalikko</div>
+      <a class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><rect x="1" y="1" width="5.5" height="5.5" rx="1" stroke="currentColor"/><rect x="8.5" y="1" width="5.5" height="5.5" rx="1" stroke="currentColor"/><rect x="1" y="8.5" width="5.5" height="5.5" rx="1" stroke="currentColor"/><rect x="8.5" y="8.5" width="5.5" height="5.5" rx="1" stroke="currentColor"/></svg>
+        Kojelauta
+      </a>
+      <a class="nav-item" data-page="submit" onclick="showPage('submit')">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor"/><line x1="7.5" y1="4" x2="7.5" y2="11" stroke="currentColor"/><line x1="4" y1="7.5" x2="11" y2="7.5" stroke="currentColor"/></svg>
+        Syötä teos
+      </a>
+      <a class="nav-item" data-page="portfolio" onclick="showPage('portfolio')">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><rect x="1" y="1" width="13" height="13" rx="1" stroke="currentColor"/><line x1="1" y1="5" x2="14" y2="5" stroke="currentColor"/><line x1="5" y1="5" x2="5" y2="14" stroke="currentColor"/></svg>
+        Oma portfolio
+        <span class="nav-badge" id="portfolio-badge">0</span>
+      </a>
+      <a class="nav-item" data-page="publication" onclick="showPage('publication')">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><rect x="2" y="1" width="11" height="13" rx="1" stroke="currentColor"/><line x1="5" y1="5" x2="10" y2="5" stroke="currentColor"/><line x1="5" y1="7.5" x2="10" y2="7.5" stroke="currentColor"/><line x1="5" y1="10" x2="8" y2="10" stroke="currentColor"/></svg>
+        Julkaisukandidaatit
+        <span class="nav-badge amber" id="pub-badge">0</span>
+      </a>
+
+      <div class="nav-section-label" style="margin-top:var(--sp-2)">Tili &amp; tiedot</div>
+      <a class="nav-item" data-page="profile" onclick="showPage('profile')">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><circle cx="7.5" cy="5" r="3.5" stroke="currentColor"/><path d="M1.5 13.5c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" stroke-linecap="round"/></svg>
+        Profiili &amp; GDPR
+      </a>
+      <a class="nav-item" data-page="privacy" onclick="showPage('privacy')">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M7.5 1L2 3.5v4c0 3 2.5 5.5 5.5 6.5 3-1 5.5-3.5 5.5-6.5v-4L7.5 1z" stroke="currentColor" stroke-linejoin="round"/></svg>
+        Tietosuoja
+      </a>
+      <a class="nav-item" id="admin-nav-item" data-page="admin" onclick="showPage('admin')" style="display:none">
+        <svg viewBox="0 0 15 15" fill="none" aria-hidden="true"><circle cx="7.5" cy="7.5" r="2.5" stroke="currentColor"/><path d="M7.5 1.5v1M7.5 12.5v1M1.5 7.5h1M12.5 7.5h1M3.4 3.4l.7.7M10.9 10.9l.7.7M10.9 3.4l-.7.7M3.4 10.9l.7-.7" stroke="currentColor" stroke-linecap="round"/></svg>
+        Toimittajan paneeli
+        <span class="nav-badge amber" id="admin-pending-badge">0</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-user">
+      <div class="sidebar-user-name" id="sidebar-user-name">—</div>
+      <div class="sidebar-user-role" id="sidebar-user-role">—</div>
+      <div class="sidebar-user-actions">
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">Kirjaudu ulos</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Pääsisältö -->
+  <main class="main-content">
+
+    <!-- ── KOJELAUTA ── -->
+    <div id="app-dashboard" class="app-page active">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif" id="dash-welcome">Tervetuloa</h1>
+          <div class="page-subtitle" id="dash-subtitle">Suomalaisen lasin vuosikirja 2026 — Tekijäalusta</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" onclick="showPage('submit')">+ Syötä teos</button>
+        </div>
+      </div>
+      <div class="page-body">
+        <!-- Deadline-palkki -->
+        <div class="deadline-bar">
+          <div class="deadline-label">Julkaisun aikataulu</div>
+          <div class="deadline-title serif">Sisällönkeruu: Syötteet sulkeutuvat 30.11.2025</div>
+          <div class="progress-track"><div class="progress-fill" id="deadline-progress" style="width:38%"></div></div>
+          <div class="deadline-meta">
+            <span>Käynnissä</span>
+            <span id="deadline-days">~33 päivää jäljellä</span>
+          </div>
+        </div>
+
+        <!-- Statistiikat -->
+        <div class="dashboard-stats">
+          <div class="stat-card">
+            <div class="stat-value serif" id="stat-works">0</div>
+            <div class="stat-label">Omia teoksia</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value serif" id="stat-approved">0</div>
+            <div class="stat-label">Hyväksytty</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value serif" id="stat-pending">0</div>
+            <div class="stat-label">Odottaa</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value serif">38%</div>
+            <div class="stat-label">Kirja valmis</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- Viimeinen toiminta -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title serif">Viimeinen toiminta</span>
+            </div>
+            <div class="card-body">
+              <div class="activity-list" id="activity-list">
+                <div class="activity-item">
+                  <div class="activity-dot" style="background:var(--c-cobalt)"></div>
+                  <div class="activity-text">Tilisi on luotu — tervetuloa Lasi26-alustalle!</div>
+                  <div class="activity-time">Juuri nyt</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pikatoiminnot -->
+          <div>
+            <div class="card" style="margin-bottom:var(--sp-4)">
+              <div class="card-header"><span class="card-title serif">Pikatoiminnot</span></div>
+              <div class="card-body">
+                <div class="quick-actions">
+                  <button class="qa-btn" onclick="showPage('submit')">
+                    <svg viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor"/><line x1="7.5" y1="4" x2="7.5" y2="11" stroke="currentColor"/><line x1="4" y1="7.5" x2="11" y2="7.5" stroke="currentColor"/></svg>
+                    Syötä uusi teos
+                  </button>
+                  <button class="qa-btn" onclick="showPage('portfolio')">
+                    <svg viewBox="0 0 15 15" fill="none"><rect x="1" y="1" width="13" height="13" rx="1" stroke="currentColor"/><line x1="1" y1="5" x2="14" y2="5" stroke="currentColor"/><line x1="5" y1="5" x2="5" y2="14" stroke="currentColor"/></svg>
+                    Katso portfolio
+                  </button>
+                  <button class="qa-btn" onclick="showPage('profile')">
+                    <svg viewBox="0 0 15 15" fill="none"><circle cx="7.5" cy="5" r="3.5" stroke="currentColor"/><path d="M1.5 13.5c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" stroke-linecap="round"/></svg>
+                    Muokkaa profiilia
+                  </button>
+                  <button class="qa-btn" onclick="exportGDPR()">
+                    <svg viewBox="0 0 15 15" fill="none"><path d="M7.5 1v9M4.5 7l3 3 3-3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12h11" stroke="currentColor" stroke-linecap="round"/></svg>
+                    Vie omat tietoni (GDPR)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /dashboard -->
+
+    <!-- ── TEOSTEN SYÖTTÖ ── -->
+    <div id="app-submit" class="app-page">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif">Syötä teos</h1>
+          <div class="page-subtitle">Vuosikirja 2026 — vuoden 2024–2025 tuotanto</div>
+        </div>
+      </div>
+      <div class="page-body">
+        <!-- Askelsin -->
+        <div class="stepper" id="submit-stepper">
+          <div class="step-item">
+            <div class="step-dot active" id="sdot-1">1</div>
+            <span class="step-label active" id="slabel-1">Perustiedot</span>
+          </div>
+          <div class="step-connector" id="sconn-1"></div>
+          <div class="step-item">
+            <div class="step-dot" id="sdot-2">2</div>
+            <span class="step-label" id="slabel-2">Kuvat</span>
+          </div>
+          <div class="step-connector" id="sconn-2"></div>
+          <div class="step-item">
+            <div class="step-dot" id="sdot-3">3</div>
+            <span class="step-label" id="slabel-3">Tekniikat</span>
+          </div>
+          <div class="step-connector" id="sconn-3"></div>
+          <div class="step-item">
+            <div class="step-dot" id="sdot-4">4</div>
+            <span class="step-label" id="slabel-4">Julkaisulupa</span>
+          </div>
+          <div class="step-connector" id="sconn-4"></div>
+          <div class="step-item">
+            <div class="step-dot" id="sdot-5">5</div>
+            <span class="step-label" id="slabel-5">Vahvista</span>
+          </div>
+        </div>
+
+        <!-- Vaihe 1: Perustiedot -->
+        <div class="submit-step active card" id="step-1" style="padding:var(--sp-5)">
+          <h3 class="serif" style="font-size:1rem;font-weight:normal;margin-bottom:var(--sp-4);color:var(--c-ink)">Teoksen perustiedot</h3>
+          <div class="form-group">
+            <label class="form-label">Teoksen nimi <span class="req">*</span></label>
+            <input class="form-input" id="w-title" type="text" placeholder="esim. Aalto-sarja I, Hengitys, Kide…" maxlength="120">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sarja tai kokonaisuus</label>
+            <input class="form-input" id="w-series" type="text" placeholder="esim. Aalto-sarja (valinnainen)">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)">
+            <div class="form-group">
+              <label class="form-label">Valmistumisvuosi <span class="req">*</span></label>
+              <select class="form-select" id="w-year">
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Teostyyppi <span class="req">*</span></label>
+              <select class="form-select" id="w-type">
+                <option value="">— Valitse —</option>
+                <option value="veistos">Veistos / taideobjekti</option>
+                <option value="käyttöesine">Käyttöesine / astia</option>
+                <option value="koriste">Koristelasi</option>
+                <option value="tauluteos">Tauluteos / lasimaalausteos</option>
+                <option value="korusarja">Korussarja</option>
+                <option value="installaatio">Installaatio</option>
+                <option value="arkkitehtuuri">Arkkitehtuurilasi</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3)">
+            <div class="form-group">
+              <label class="form-label">Korkeus (cm)</label>
+              <input class="form-input" id="w-h" type="number" placeholder="korkeus">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Leveys (cm)</label>
+              <input class="form-input" id="w-w" type="number" placeholder="leveys">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Syvyys (cm)</label>
+              <input class="form-input" id="w-d" type="number" placeholder="syvyys">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Paino (g)</label>
+            <input class="form-input" id="w-weight" type="number" placeholder="Paino grammoina (valinnainen)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Valmistuspaikka</label>
+            <input class="form-input" id="w-location" type="text" placeholder="esim. Nuutajärven Lasistudio, Tampere">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Valmistaja / studio (jos eri kuin sinä)</label>
+            <input class="form-input" id="w-maker" type="text" placeholder="esim. Yhdessä Jaakko Liikasen kanssa">
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:var(--sp-4)">
+            <button class="btn btn-primary" onclick="goStep(2)">Seuraava: Kuvat →</button>
+          </div>
+        </div>
+
+        <!-- Vaihe 2: Kuvat -->
+        <div class="submit-step card" id="step-2" style="padding:var(--sp-5)">
+          <h3 class="serif" style="font-size:1rem;font-weight:normal;margin-bottom:var(--sp-2);color:var(--c-ink)">Valokuvat</h3>
+          <p style="font-size:0.8125rem;color:var(--c-steel);margin-bottom:var(--sp-4)">
+            Painolaatuiset kuvat: min. 300 DPI, CMYK-väriavaruus, .tiff tai .jpg.
+            Demossa valitset tiedostot, järjestelmä simuloi validoinnin.
+          </p>
+          <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+            <div class="upload-icon">⬆</div>
+            <p>Klikkaa tai vedä kuvat tähän</p>
+            <small>TIFF, JPG, PNG — max 60 Mt per kuva — min. 300 DPI suositeltava</small>
+            <input type="file" id="file-input" multiple accept="image/*" onchange="handleFiles(this.files)">
+          </div>
+          <div class="image-preview-grid" id="preview-grid"></div>
+          <div id="validation-results" style="margin-top:var(--sp-3)"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:var(--sp-4)">
+            <button class="btn btn-ghost" onclick="goStep(1)">← Takaisin</button>
+            <button class="btn btn-primary" onclick="goStep(3)">Seuraava: Tekniikat →</button>
+          </div>
+        </div>
+
+        <!-- Vaihe 3: Tekniikat & kuvaus -->
+        <div class="submit-step card" id="step-3" style="padding:var(--sp-5)">
+          <h3 class="serif" style="font-size:1rem;font-weight:normal;margin-bottom:var(--sp-4);color:var(--c-ink)">Tekniikat &amp; kuvaus</h3>
+          <div class="form-group">
+            <label class="form-label">Käytetyt tekniikat <span class="req">*</span></label>
+            <div class="technique-grid" id="technique-grid">
+              <!-- Tekniikat injektoidaan JS:llä -->
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:var(--sp-3)">
+            <label class="form-label">Käytetyt materiaalit / lasilajit</label>
+            <input class="form-input" id="w-materials" type="text" placeholder="esim. kristallilasi, puhallettu — värjätty massiivinen lasi">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Teoksen kuvaus (artikkeli) <span class="req">*</span></label>
+            <textarea class="form-textarea" id="w-desc" rows="6" maxlength="3000"
+              placeholder="Kerro teoksesta, sen synnystä ja merkityksestä. Tämä teksti voi tulla suoraan vuosikirjaan. Max. 3000 merkkiä."
+              oninput="updateCharCount(this,'w-desc-count',3000)"></textarea>
+            <div class="char-count" id="w-desc-count">0 / 3000</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Valokuvaaja (jos eri kuin sinä)</label>
+            <input class="form-input" id="w-photo-credit" type="text" placeholder="Etunimi Sukunimi / Studio">
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:var(--sp-4)">
+            <button class="btn btn-ghost" onclick="goStep(2)">← Takaisin</button>
+            <button class="btn btn-primary" onclick="goStep(4)">Seuraava: Julkaisulupa →</button>
+          </div>
+        </div>
+
+        <!-- Vaihe 4: Julkaisulupa (GDPR) -->
+        <div class="submit-step card" id="step-4" style="padding:var(--sp-5)">
+          <h3 class="serif" style="font-size:1rem;font-weight:normal;margin-bottom:var(--sp-3);color:var(--c-ink)">Julkaisulupa</h3>
+          <div class="gdpr-box" style="margin-bottom:var(--sp-4)">
+            <div class="gdpr-box-title">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1"/><line x1="7" y1="5" x2="7" y2="9" stroke="currentColor" stroke-width="1"/><circle cx="7" cy="3.5" r="0.5" fill="currentColor"/></svg>
+              Tekijänoikeudet &amp; julkaisulupa
+            </div>
+            <div class="gdpr-box-text">
+              Sinä omistaat teostesi tekijänoikeudet. Alustalle lataaminen ei siirrä oikeuksia.
+              Julkaisulupa koskee vain sovittua käyttöä vuosikirjassa ja sen digitaalisessa versiossa.
+              Voit peruuttaa luvan ennen julkaisupäätöstä.
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Julkaisumahdollisuus</label>
+            <label class="form-check" style="margin-bottom:var(--sp-2)">
+              <input type="radio" name="pub-consent" id="pub-yes" value="yes">
+              <span><strong>Kyllä</strong> — Teos voidaan valita vuosikirja 2026:een (digitaalinen + painettu)</span>
+            </label>
+            <label class="form-check" style="margin-bottom:var(--sp-2)">
+              <input type="radio" name="pub-consent" id="pub-digital" value="digital">
+              <span><strong>Vain digitaalinen</strong> — Teos julkaistaan vain verkkoversiossa, ei painetussa kirjassa</span>
+            </label>
+            <label class="form-check">
+              <input type="radio" name="pub-consent" id="pub-portfolio" value="portfolio">
+              <span><strong>Vain portfolio</strong> — Teos tallennetaan portfolioon mutta ei ehdoteta julkaisuun</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Teoksen myyntitieto (valinnainen)</label>
+            <select class="form-select" id="w-available">
+              <option value="">— Ei tietoa / ei julkaista —</option>
+              <option value="myytavana">Myynnissä</option>
+              <option value="ei-myytavana">Ei myynnissä</option>
+              <option value="tilauksesta">Tilauksesta</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hinta (€, valinnainen — ei julkaista automaattisesti)</label>
+            <input class="form-input" id="w-price" type="number" placeholder="esim. 2500">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Lisätiedot toimituskunnalle (ei julkaista)</label>
+            <textarea class="form-textarea" id="w-notes" rows="3" placeholder="Huomiot tai erityistoiveet toimituskunnalle"></textarea>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:var(--sp-4)">
+            <button class="btn btn-ghost" onclick="goStep(3)">← Takaisin</button>
+            <button class="btn btn-primary" onclick="goStep(5)">Seuraava: Vahvista →</button>
+          </div>
+        </div>
+
+        <!-- Vaihe 5: Yhteenveto -->
+        <div class="submit-step card" id="step-5" style="padding:var(--sp-5)">
+          <h3 class="serif" style="font-size:1rem;font-weight:normal;margin-bottom:var(--sp-4);color:var(--c-ink)">Vahvista ja lähetä</h3>
+          <div id="submission-summary" style="background:var(--c-crystal);border-radius:var(--r-md);padding:var(--sp-4);margin-bottom:var(--sp-4);font-size:0.875rem">
+            <!-- Täytetään JS:llä -->
+          </div>
+          <div style="display:flex;flex-direction:column;gap:var(--sp-2);margin-bottom:var(--sp-4)">
+            <label class="form-check">
+              <input type="checkbox" id="final-confirm-1">
+              <span>Vakuutan, että olen teoksen tekijä tai minulla on tarvittavat oikeudet sen julkaisemiseen. <span class="req">*</span></span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" id="final-confirm-2">
+              <span>Ymmärrän, että toimituskunta valitsee lopullisen sisällön eikä kaikkia teoksia julkaista. <span class="req">*</span></span>
+            </label>
+          </div>
+          <div style="display:flex;gap:var(--sp-3);justify-content:space-between;align-items:center">
+            <button class="btn btn-ghost" onclick="goStep(4)">← Takaisin</button>
+            <button class="btn btn-amber btn-lg" onclick="submitWork()">
+              Lähetä teos toimitukseen ↗
+            </button>
+          </div>
+          <p style="font-size:0.75rem;color:var(--c-fog);margin-top:var(--sp-3)">
+            Saat sähköpostivahvistuksen kun teos on vastaanotettu. Voit muokata tietoja portfoliossasi ennen toimituksen hyväksyntää.
+          </p>
+        </div>
+      </div>
+    </div><!-- /submit -->
+
+    <!-- ── PORTFOLIO ── -->
+    <div id="app-portfolio" class="app-page">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif">Oma portfolio</h1>
+          <div class="page-subtitle" id="portfolio-subtitle">Lasi 2026 — syötetyt teokset</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" onclick="showPage('submit')">+ Lisää teos</button>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="portfolio-grid" id="portfolio-grid">
+          <!-- Täytetään JS:llä -->
+        </div>
+        <div class="empty-state hidden" id="portfolio-empty">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="4" width="40" height="40" rx="4" stroke="currentColor" stroke-width="1.5"/><line x1="4" y1="16" x2="44" y2="16" stroke="currentColor" stroke-width="1.5"/><line x1="16" y1="16" x2="16" y2="44" stroke="currentColor" stroke-width="1.5"/></svg>
+          <h3>Ei vielä teoksia</h3>
+          <p>Syötä ensimmäinen teoksesi vuosikirja 2026:ta varten.</p>
+          <button class="btn btn-primary" style="margin-top:var(--sp-4)" onclick="showPage('submit')">Syötä teos</button>
+        </div>
+      </div>
+    </div><!-- /portfolio -->
+
+    <!-- ── JULKAISUKANDIDAATIT ── -->
+    <div id="app-publication" class="app-page">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif">Julkaisukandidaatit</h1>
+          <div class="page-subtitle">Toimituskunnan hyväksymät teokset — Lasi 2026</div>
+        </div>
+      </div>
+      <div class="page-body">
+        <div id="pub-candidates-list" class="pub-candidates-list">
+          <!-- Täytetään JS:llä -->
+        </div>
+        <div class="empty-state hidden" id="pub-empty">
+          <svg viewBox="0 0 48 48" fill="none"><rect x="4" y="4" width="40" height="40" rx="4" stroke="currentColor" stroke-width="1.5"/><line x1="4" y1="16" x2="44" y2="16" stroke="currentColor" stroke-width="1.5"/></svg>
+          <h3>Ei vielä valittuja kandidaatteja</h3>
+          <p>Toimituskunta valitsee teoksia syötteiden sulkeuduttua.</p>
+        </div>
+      </div>
+    </div><!-- /publication -->
+
+    <!-- ── PROFIILI & GDPR ── -->
+    <div id="app-profile" class="app-page">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif">Profiili &amp; tietosuoja</h1>
+          <div class="page-subtitle">Hallinnoi omia tietojasi GDPR:n mukaisesti</div>
+        </div>
+      </div>
+      <div class="page-body">
+        <!-- Profiilin otsikko -->
+        <div class="profile-header">
+          <div class="profile-avatar serif" id="profile-avatar">—</div>
+          <div class="profile-meta">
+            <div class="profile-name serif" id="profile-name-display">—</div>
+            <div class="profile-role" id="profile-role-display">—</div>
+            <div style="display:flex;gap:var(--sp-2);margin-top:var(--sp-2)">
+              <span class="vb-ok validation-badge">✓ GDPR-yhteensopiva</span>
+              <span class="vb-info validation-badge" id="profile-member-since">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);margin-bottom:var(--sp-4)">
+          <div class="card">
+            <div class="card-header"><span class="card-title serif">Henkilötiedot</span></div>
+            <div class="card-body">
+              <div class="form-group">
+                <label class="form-label">Etunimi</label>
+                <input class="form-input" id="p-first" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Sukunimi</label>
+                <input class="form-input" id="p-last" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Sähköposti</label>
+                <input class="form-input" id="p-email" type="email">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Roolisi</label>
+                <select class="form-select" id="p-role">
+                  <option value="lasinpuhaltaja">Lasinpuhaltaja</option>
+                  <option value="muotoilija">Muotoilija</option>
+                  <option value="lasitaiteilija">Lasitaiteilija</option>
+                  <option value="tutkija">Tutkija / kirjoittaja</option>
+                  <option value="keräilijä">Keräilijä</option>
+                  <option value="muu">Muu</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Toimipaikka</label>
+                <input class="form-input" id="p-city" type="text">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Verkkosivusto</label>
+                <input class="form-input" id="p-website" type="url" placeholder="https://…">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Lyhyt esittely</label>
+                <textarea class="form-textarea" id="p-bio" rows="3" maxlength="600"
+                  oninput="updateCharCount(this,'p-bio-count',600)"></textarea>
+                <div class="char-count" id="p-bio-count">0 / 600</div>
+              </div>
+              <button class="btn btn-primary" onclick="saveProfile()">Tallenna muutokset</button>
+            </div>
+          </div>
+
+          <div>
+            <!-- GDPR-oikeudet -->
+            <div class="gdpr-section" style="margin-bottom:var(--sp-4)">
+              <div class="gdpr-section-title">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1L2 3.5v4c0 3 2.5 5.5 5 6.5 2.5-1 5-3.5 5-6.5v-4L7 1z" stroke="currentColor" stroke-linejoin="round"/></svg>
+                Sinun GDPR-oikeutesi
+              </div>
+              <div class="gdpr-rights">
+                <div class="gdpr-right">
+                  <div class="gdpr-right-icon">◎</div>
+                  <div class="gdpr-right-body">
+                    <span class="gdpr-right-title">Oikeus tutustua tietoihin (Art. 15)</span>
+                    Voit viedä kaikki tietosi JSON-muodossa koska tahansa.
+                  </div>
+                </div>
+                <div class="gdpr-right">
+                  <div class="gdpr-right-icon">✎</div>
+                  <div class="gdpr-right-body">
+                    <span class="gdpr-right-title">Oikeus oikaista tietoja (Art. 16)</span>
+                    Muokkaa tietojasi yllä olevasta lomakkeesta ja tallenna.
+                  </div>
+                </div>
+                <div class="gdpr-right">
+                  <div class="gdpr-right-icon">⊗</div>
+                  <div class="gdpr-right-body">
+                    <span class="gdpr-right-title">Oikeus tulla unohdetuksi (Art. 17)</span>
+                    Voit poistaa tilisi ja kaiken datasi pysyvästi.
+                  </div>
+                </div>
+                <div class="gdpr-right">
+                  <div class="gdpr-right-icon">↔</div>
+                  <div class="gdpr-right-body">
+                    <span class="gdpr-right-title">Tietojen siirrettävyys (Art. 20)</span>
+                    Data viedään koneluettavassa JSON-muodossa.
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap">
+                <button class="btn btn-ghost btn-sm" onclick="exportGDPR()">
+                  ↓ Vie tietoni (JSON)
+                </button>
+                <button class="btn btn-danger btn-sm" onclick="deleteAccount()">
+                  ✕ Poista tili ja kaikki data
+                </button>
+              </div>
+            </div>
+
+            <!-- Suostumusloki -->
+            <div class="card">
+              <div class="card-header"><span class="card-title serif">Suostumusloki</span></div>
+              <div class="card-body" id="consent-log" style="font-size:0.8rem;color:var(--c-steel)">
+                <!-- Täytetään JS:llä -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /profile -->
+
+    <!-- ── TIETOSUOJA ── -->
+    <div id="app-privacy" class="app-page">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif">Tietosuojakäytäntö</h1>
+          <div class="page-subtitle">EU:n tietosuoja-asetus 2016/679 (GDPR)</div>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="privacy-content">
+          <h3>1. Rekisterinpitäjä</h3>
+          <p>Suomen lasimuseon ystävät ry, Tehtaankatu 23, 11910 Riihimäki. Yhteyshenkilö tietosuoja-asioissa: toimitus@lasinystävät.fi</p>
+          <h3>2. Kerättävät tiedot</h3>
+          <p>Keräämme seuraavat tiedot:</p>
+          <ul>
+            <li>Nimi, sähköpostiosoite, salasanan hajautusarvo</li>
+            <li>Toimiala ja toimipaikka (valinnainen)</li>
+            <li>Teosten tiedot: nimi, kuvaus, tekniikat, mitat, kuvat</li>
+            <li>Suostumukset ja niiden aikaleima</li>
+            <li>Rekisteröitymisaika</li>
+          </ul>
+          <h3>3. Käyttötarkoitus</h3>
+          <p>Tietoja käytetään yksinomaan Suomalaisen lasin vuosikirjan toimituksellisessa prosessissa: tekijöiden tunnistamiseen, teosten hallintaan ja julkaisuprosessiin.</p>
+          <h3>4. Säilytysaika</h3>
+          <p>Tietoja säilytetään niin kauan kuin tili on aktiivinen. Tilin poistamisen yhteydessä kaikki henkilötiedot poistetaan 30 päivän kuluessa. Julkaistuihin vuosikirjoihin sisällytetyt tiedot (nimi ja teostiedot) säilyvät julkaistussa versiossa.</p>
+          <h3>5. Oikeutesi</h3>
+          <p>Sinulla on oikeus: tutustua tietoihisi (Art. 15), oikaista niitä (Art. 16), poistaa ne (Art. 17), rajoittaa käsittelyä (Art. 18), siirtää ne (Art. 20) ja tehdä valitus valvontaviranomaiselle (Art. 77). Valvontaviranomainen Suomessa on Tietosuojavaltuutetun toimisto (tietosuoja.fi).</p>
+          <h3>6. Tietoturva</h3>
+          <p>Demo-versio tallentaa datan selaimesi localStorage-muistiin. Tuotantojärjestelmä käyttää salattua HTTPS-yhteyttä ja PostgreSQL-tietokantaa EU:n alueella. Salasanat tallennetaan aina hajautettuna (bcrypt).</p>
+          <h3>7. Kolmannet osapuolet</h3>
+          <p>Emme myy tai luovuta tietoja kolmansille osapuolille markkinointitarkoituksiin. Painotalon kanssa tehdään GDPR-yhteensopiva käsittelysopimus.</p>
+          <h3>8. Muutokset</h3>
+          <p>Tietosuojakäytäntö päivitetty: 29.10.2025. Olennaista muutoksista ilmoitetaan sähköpostitse.</p>
+        </div>
+      </div>
+    </div><!-- /privacy -->
+
+    <!-- ── TOIMITTAJAN PANEELI ── -->
+    <div id="app-admin" class="app-page">
+      <div class="page-header">
+        <div class="page-title-group">
+          <h1 class="page-title serif">Toimittajan paneeli</h1>
+          <div class="page-subtitle">Kaikki syötteet — Lasi 2026</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-ghost btn-sm" onclick="showPage('publication')">Näytä julkaisusivu</button>
+        </div>
+      </div>
+      <div class="page-body">
+        <!-- Filtterit -->
+        <div style="display:flex;gap:var(--sp-2);margin-bottom:var(--sp-4);flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" data-filter="all" onclick="filterAdmin('all')">Kaikki</button>
+          <button class="btn btn-ghost btn-sm" data-filter="pending" onclick="filterAdmin('pending')">Odottaa</button>
+          <button class="btn btn-ghost btn-sm" data-filter="approved" onclick="filterAdmin('approved')">Hyväksytty</button>
+          <button class="btn btn-ghost btn-sm" data-filter="rejected" onclick="filterAdmin('rejected')">Hylätty</button>
+        </div>
+        <!-- Taulukko -->
+        <div class="card" style="overflow:hidden">
+          <div style="overflow-x:auto">
+            <table class="admin-table" id="admin-table">
+              <thead>
+                <tr>
+                  <th>Teos</th>
+                  <th>Tekijä</th>
+                  <th>Tyyppi</th>
+                  <th>Vuosi</th>
+                  <th>Kuvat</th>
+                  <th>Lupa</th>
+                  <th>Tila</th>
+                  <th>Toiminnot</th>
+                </tr>
+              </thead>
+              <tbody id="admin-tbody">
+                <tr><td colspan="8" style="text-align:center;padding:var(--sp-8);color:var(--c-steel)">Ei syötteitä vielä.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div><!-- /admin -->
+
+  </main>
+</div><!-- /page-app -->
+
+
+<!-- ======================================================
+  JAVASCRIPT — SOVELLUKSEN LOGIIKKA
+====================================================== -->
+<script>
+/* ============================================================
+  TIETORAKENTEET JA ALUSTUS
+  localStorage-avaimet:
+    lasi_users   → [{id,firstName,lastName,email,passwordHash,role,city,
+                     website,bio,consentTimestamp,consents,createdAt,isAdmin}]
+    lasi_works   → [{id,userId,title,series,year,type,h,w,d,weight,location,
+                     maker,images,techniques,materials,desc,photocredit,
+                     pubConsent,available,price,notes,status,createdAt,updatedAt}]
+    lasi_session → userId (string)
+============================================================ */
+
+const STORAGE = {
+  USERS:   'lasi_users',
+  WORKS:   'lasi_works',
+  SESSION: 'lasi_session'
+};
+
+const TECHNIQUES = [
+  'Lasinpuhallus','Muottipuhallus','Kuitulasinpuhallus',
+  'Puristelasi','Kaiverrus','Hiekkapuhallus','Maalaus / emali',
+  'Dalle de verre','Filigraanilasi','Reticello','Lampputyö',
+  'Mosaiikki','Kirppulasi / kierrätys','Laminointi','Sulatus (kiln casting)',
+  'Pate de verre','Taivutus','Polttomaalaus'
+];
+
+let DB = { users: [], works: [], currentUser: null };
+let submitCurrentStep = 1;
+let submitImages = [];
+let adminFilter = 'all';
+
+/* ── Lataus localStorage:sta ── */
+function loadDB() {
+  try {
+    DB.users = JSON.parse(localStorage.getItem(STORAGE.USERS) || '[]');
+    DB.works = JSON.parse(localStorage.getItem(STORAGE.WORKS) || '[]');
+    const sid = localStorage.getItem(STORAGE.SESSION);
+    if (sid) DB.currentUser = DB.users.find(u => u.id === sid) || null;
+  } catch(e) { DB = { users: [], works: [], currentUser: null }; }
+}
+
+/* ── Tallennus localStorage:een ── */
+function saveDB() {
+  localStorage.setItem(STORAGE.USERS, JSON.stringify(DB.users));
+  localStorage.setItem(STORAGE.WORKS, JSON.stringify(DB.works));
+  localStorage.setItem(STORAGE.SESSION, DB.currentUser ? DB.currentUser.id : '');
+}
+
+/* ── UUID-apufunktio ── */
+function uid() {
+  return 'xxxx-xxxx'.replace(/x/g, () => (Math.random()*16|0).toString(16));
+}
+
+/* ── Yksinkertainen "hajautus" (demoa varten, ei tietoturvallinen!) ── */
+function simpleHash(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  return h.toString(16);
+}
+
+/* ============================================================
+  TOAST-ILMOITUKSET
+============================================================ */
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+/* ============================================================
+  AUTH: REKISTERÖINTI JA KIRJAUTUMINEN
+============================================================ */
+function openAuth(tab = 'register') {
+  document.getElementById('auth-modal').classList.remove('hidden');
+  switchAuthTab(tab);
+}
+function closeAuth() {
+  document.getElementById('auth-modal').classList.add('hidden');
+}
+function switchAuthTab(tab) {
+  document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+  document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+}
+
+function doRegister() {
+  const firstName = document.getElementById('reg-first').value.trim();
+  const lastName  = document.getElementById('reg-last').value.trim();
+  const email     = document.getElementById('reg-email').value.trim().toLowerCase();
+  const password  = document.getElementById('reg-password').value;
+  const role      = document.getElementById('reg-role').value;
+  const city      = document.getElementById('reg-city').value.trim();
+  const c1 = document.getElementById('gdpr-consent-1').checked;
+  const c2 = document.getElementById('gdpr-consent-2').checked;
+  const c3 = document.getElementById('gdpr-consent-3').checked;
+  const errEl = document.getElementById('reg-error');
+
+  if (!firstName || !lastName) { showErr(errEl, 'Anna etu- ja sukunimesi.'); return; }
+  if (!email || !email.includes('@')) { showErr(errEl, 'Anna kelvollinen sähköpostiosoite.'); return; }
+  if (password.length < 8) { showErr(errEl, 'Salasanan on oltava vähintään 8 merkkiä.'); return; }
+  if (!c1 || !c2) { showErr(errEl, 'Hyväksy pakolliset tietosuojasuostumukset.'); return; }
+  if (DB.users.find(u => u.email === email)) { showErr(errEl, 'Tämä sähköpostiosoite on jo rekisteröity.'); return; }
+
+  hideErr(errEl);
+  const now = new Date().toISOString();
+  const user = {
+    id: uid(), firstName, lastName, email,
+    passwordHash: simpleHash(password),
+    role: role || 'muu', city, website: '', bio: '',
+    consentTimestamp: now,
+    consents: { processing: c1, privacy: c2, newsletter: c3 },
+    createdAt: now, isAdmin: false
+  };
+  DB.users.push(user);
+  DB.currentUser = user;
+  saveDB();
+  closeAuth();
+  enterApp();
+  toast(`Tervetuloa, ${firstName}! Tilisi on luotu.`, 'success');
+}
+
+function doLogin() {
+  const email    = document.getElementById('login-email').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+  const errEl    = document.getElementById('login-error');
+  const user = DB.users.find(u => u.email === email && u.passwordHash === simpleHash(password));
+  if (!user) { showErr(errEl, 'Väärä sähköposti tai salasana.'); return; }
+  hideErr(errEl);
+  DB.currentUser = user;
+  saveDB();
+  closeAuth();
+  enterApp();
+  toast(`Tervetuloa takaisin, ${user.firstName}!`, 'success');
+}
+
+function loginAsDemo() {
+  /* Luo tai käytä demo-käyttäjää */
+  let demo = DB.users.find(u => u.email === 'demo@lasi26.fi');
+  if (!demo) {
+    demo = {
+      id: 'demo-user', firstName: 'Demo', lastName: 'Taiteilija', email: 'demo@lasi26.fi',
+      passwordHash: simpleHash('demo1234'),
+      role: 'lasitaiteilija', city: 'Nuutajärvi', website: '', bio: '',
+      consentTimestamp: new Date().toISOString(),
+      consents: { processing: true, privacy: true, newsletter: false },
+      createdAt: new Date().toISOString(), isAdmin: true
+    };
+    DB.users.push(demo);
+    /* Lisää demo-teoksia */
+    addDemoWorks(demo.id);
+  }
+  DB.currentUser = demo;
+  saveDB();
+  closeAuth();
+  enterApp();
+  toast('Demo-tila: kaikki ominaisuudet käytettävissä. Toimittajan paneeli näkyy.', 'info');
+}
+
+function addDemoWorks(userId) {
+  const works = [
+    { id: uid(), userId, title: 'Aalto-sarja I', series: 'Aalto', year: '2025',
+      type: 'veistos', h: 42, w: 28, d: 28, weight: 1850, location: 'Tampere Lasistudio',
+      maker: '', images: [], techniques: ['Muottipuhallus','Hiekkapuhallus'],
+      materials: 'Puhallettu kristallilasi', photocredit: 'Studio Korhonen',
+      desc: 'Aalto-sarja tutkii liikkeen ja pysähdyksen välitilaa — hetkeä, jolloin aalto on jo murtumaisillaan mutta ei vielä sortunut.',
+      pubConsent: 'yes', available: 'myytavana', price: 2800, notes: '',
+      status: 'approved', createdAt: new Date(Date.now()-86400000*3).toISOString() },
+    { id: uid(), userId, title: 'Hengitys III', series: 'Hengitys', year: '2025',
+      type: 'veistos', h: 24, w: 22, d: 22, weight: 640, location: 'Nuutajärvi',
+      maker: '', images: [], techniques: ['Lasinpuhallus'],
+      materials: 'Kirkas puhallettulasi', photocredit: '',
+      desc: 'Hengitys-sarja tutkii tyhjyyttä muodon sisällä — tilaa, jossa esine saa olla vain esine. Yksinkertaiset pallomaiset muodot muuttuvat valossa.',
+      pubConsent: 'yes', available: 'ei-myytavana', price: null, notes: '',
+      status: 'pending', createdAt: new Date(Date.now()-86400000).toISOString() },
+    { id: uid(), userId, title: 'Talvilaakso', series: '', year: '2024',
+      type: 'installaatio', h: 80, w: 120, d: 40, weight: null, location: 'Helsinki Studio',
+      maker: '', images: [], techniques: ['Sulatus (kiln casting)','Lampputyö'],
+      materials: 'Vihreä ja kirkas lasimassa', photocredit: 'Valokuvaaja Oy',
+      desc: 'Talvilaakso on kolmiosainen installaatio, joka mallintaa suomalaista talvimaisemaa.',
+      pubConsent: 'digital', available: '', price: null, notes: '',
+      status: 'draft', createdAt: new Date().toISOString() }
+  ];
+  DB.works.push(...works);
+}
+
+function doLogout() {
+  DB.currentUser = null;
+  saveDB();
+  document.getElementById('page-app').classList.remove('visible');
+  document.getElementById('page-landing').style.display = '';
+  toast('Kirjauduit ulos.', 'info');
+}
+
+function showErr(el, msg) { el.textContent = msg; el.classList.add('visible'); }
+function hideErr(el) { el.classList.remove('visible'); }
+
+/* ============================================================
+  SOVELLUKSEN KÄYNNISTYS
+============================================================ */
+function enterApp() {
+  const u = DB.currentUser;
+  document.getElementById('page-landing').style.display = 'none';
+  const app = document.getElementById('page-app');
+  app.classList.add('visible');
+
+  /* Sivupalkki */
+  document.getElementById('sidebar-user-name').textContent = `${u.firstName} ${u.lastName}`;
+  document.getElementById('sidebar-user-role').textContent = u.role;
+  if (u.isAdmin) document.getElementById('admin-nav-item').style.display = '';
+
+  /* Kojelauta */
+  document.getElementById('dash-welcome').textContent = `Hei, ${u.firstName}`;
+  refreshDashboard();
+  buildPortfolio();
+  buildPublicationPage();
+  buildProfilePage();
+  buildTechniqueGrid();
+  buildConsentLog();
+  if (u.isAdmin) buildAdminTable();
+  showPage('dashboard');
+}
+
+/* ============================================================
+  SIVUNVAIHTO
+============================================================ */
+function showPage(name) {
+  document.querySelectorAll('.app-page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`app-${name}`).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', n.dataset.page === name);
+  });
+  if (name === 'portfolio') buildPortfolio();
+  if (name === 'publication') buildPublicationPage();
+  if (name === 'admin') buildAdminTable();
+  if (name === 'profile') buildProfilePage();
+  if (name === 'submit') { submitCurrentStep = 1; goStep(1); }
+}
+
+/* ============================================================
+  KOJELAUTA
+============================================================ */
+function refreshDashboard() {
+  const myWorks = DB.works.filter(w => w.userId === DB.currentUser.id);
+  const approved = myWorks.filter(w => w.status === 'approved').length;
+  const pending  = myWorks.filter(w => w.status === 'pending').length;
+  document.getElementById('stat-works').textContent   = myWorks.length;
+  document.getElementById('stat-approved').textContent = approved;
+  document.getElementById('stat-pending').textContent  = pending;
+  document.getElementById('portfolio-badge').textContent = myWorks.length;
+  const pubCount = DB.works.filter(w => w.status === 'approved').length;
+  document.getElementById('pub-badge').textContent = pubCount;
+  if (DB.currentUser.isAdmin) {
+    document.getElementById('admin-pending-badge').textContent =
+      DB.works.filter(w => w.status === 'pending').length;
+  }
+  /* Deadline-laskuri */
+  const dl = new Date('2025-11-30');
+  const days = Math.ceil((dl - new Date()) / 86400000);
+  document.getElementById('deadline-days').textContent =
+    days > 0 ? `${days} päivää jäljellä` : 'Deadline ohitettu';
+}
+
+/* ============================================================
+  PORTFOLIO-RAKENTAMINEN
+============================================================ */
+function buildPortfolio() {
+  const myWorks = DB.works.filter(w => w.userId === DB.currentUser.id);
+  const grid  = document.getElementById('portfolio-grid');
+  const empty = document.getElementById('portfolio-empty');
+  const sub   = document.getElementById('portfolio-subtitle');
+  sub.textContent = `Lasi 2026 — ${myWorks.length} teosta`;
+  if (myWorks.length === 0) {
+    grid.innerHTML = ''; grid.style.display = 'none';
+    empty.classList.remove('hidden');
+    return;
+  }
+  grid.style.display = '';
+  empty.classList.add('hidden');
+  grid.innerHTML = myWorks.map(w => workCard(w)).join('');
+}
+
+function workCard(w) {
+  const smap = {
+    draft:    ['sb-draft','Luonnos'],
+    pending:  ['sb-pending','Odottaa'],
+    validated:['sb-valid','Validoitu'],
+    approved: ['sb-approved','Hyväksytty'],
+    rejected: ['sb-rejected','Hylätty']
+  };
+  const [cls, label] = smap[w.status] || smap.draft;
+  const techs = (w.techniques || []).slice(0,2).join(' · ');
+  return `<div class="work-card">
+    <div class="work-card-img">
+      <div class="no-img">◇</div>
+    </div>
+    <div class="work-card-body">
+      <div class="work-card-title serif">${escHtml(w.title)}</div>
+      <div class="work-card-meta" style="margin-bottom:8px">
+        ${w.year}${w.type ? ' · ' + w.type : ''}${techs ? '<br>' + techs : ''}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="status-badge ${cls}">${label}</span>
+        <button class="btn btn-ghost btn-sm" onclick="editWork('${w.id}')">Muokkaa</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function editWork(id) {
+  toast('Teostietojen muokkaus: avaa syötelomake (täysversio)', 'info');
+}
+
+/* ============================================================
+  JULKAISUKANDIDAATIT
+============================================================ */
+function buildPublicationPage() {
+  const approved = DB.works.filter(w => w.status === 'approved');
+  const list  = document.getElementById('pub-candidates-list');
+  const empty = document.getElementById('pub-empty');
+  if (approved.length === 0) {
+    list.innerHTML = ''; list.style.display = 'none';
+    empty.classList.remove('hidden');
+    return;
+  }
+  list.style.display = ''; empty.classList.add('hidden');
+  list.innerHTML = approved.map(w => {
+    const author = DB.users.find(u => u.id === w.userId);
+    const authorName = author ? `${author.firstName} ${author.lastName}` : '—';
+    return `<div class="pub-item">
+      <div class="pub-item-img"><div style="color:var(--c-stone);font-size:2rem">◇</div></div>
+      <div class="pub-item-body">
+        <div class="pub-item-title serif">${escHtml(w.title)}</div>
+        <div class="pub-item-author">${authorName}${w.location ? ' · ' + w.location : ''}</div>
+        <div class="pub-item-desc">${escHtml((w.desc||'').slice(0,160))}${w.desc && w.desc.length > 160 ? '…' : ''}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          ${(w.techniques||[]).map(t => `<span class="vb-info validation-badge">${t}</span>`).join('')}
+        </div>
+      </div>
+      <div class="pub-item-actions">
+        <span class="status-badge sb-approved">Hyväksytty</span>
+        <span style="font-size:0.75rem;color:var(--c-steel)">${w.pubConsent === 'digital' ? 'Vain digitaali' : 'Painettu + digitaali'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+  PROFIILISIVU
+============================================================ */
+function buildProfilePage() {
+  const u = DB.currentUser;
+  document.getElementById('profile-avatar').textContent = (u.firstName[0]||'') + (u.lastName[0]||'');
+  document.getElementById('profile-name-display').textContent = `${u.firstName} ${u.lastName}`;
+  document.getElementById('profile-role-display').textContent = u.role;
+  document.getElementById('profile-member-since').textContent = 'Jäsen ' + u.createdAt.slice(0,10);
+  document.getElementById('p-first').value   = u.firstName;
+  document.getElementById('p-last').value    = u.lastName;
+  document.getElementById('p-email').value   = u.email;
+  document.getElementById('p-role').value    = u.role;
+  document.getElementById('p-city').value    = u.city || '';
+  document.getElementById('p-website').value = u.website || '';
+  document.getElementById('p-bio').value     = u.bio || '';
+  updateCharCount(document.getElementById('p-bio'), 'p-bio-count', 600);
+  buildConsentLog();
+}
+
+function saveProfile() {
+  const u = DB.currentUser;
+  u.firstName = document.getElementById('p-first').value.trim() || u.firstName;
+  u.lastName  = document.getElementById('p-last').value.trim()  || u.lastName;
+  u.email     = document.getElementById('p-email').value.trim() || u.email;
+  u.role      = document.getElementById('p-role').value;
+  u.city      = document.getElementById('p-city').value.trim();
+  u.website   = document.getElementById('p-website').value.trim();
+  u.bio       = document.getElementById('p-bio').value.trim();
+  const idx   = DB.users.findIndex(x => x.id === u.id);
+  if (idx >= 0) DB.users[idx] = u;
+  saveDB();
+  buildProfilePage();
+  refreshDashboard();
+  toast('Profiili tallennettu.', 'success');
+}
+
+function buildConsentLog() {
+  const u = DB.currentUser;
+  const log = document.getElementById('consent-log');
+  log.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between"><span>Rekisteröinti</span><span style="color:var(--c-stone)">${u.consentTimestamp ? u.consentTimestamp.slice(0,10) : '—'}</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Tietojen käsittely</span><span class="vb-ok validation-badge">${u.consents?.processing ? '✓ Kyllä' : '✗ Ei'}</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Tietosuojakäytäntö</span><span class="vb-ok validation-badge">${u.consents?.privacy ? '✓ Kyllä' : '✗ Ei'}</span></div>
+      <div style="display:flex;justify-content:space-between"><span>Uutiskirje</span><span class="${u.consents?.newsletter ? 'vb-ok' : 'vb-warn'} validation-badge">${u.consents?.newsletter ? '✓ Kyllä' : '— Ei'}</span></div>
+    </div>`;
+}
+
+/* ── GDPR: Vie tiedot ── */
+function exportGDPR() {
+  const u = DB.currentUser;
+  const myWorks = DB.works.filter(w => w.userId === u.id);
+  const exportData = {
+    _meta: { exportDate: new Date().toISOString(), gdprArticle: 'Art. 20 - Right to data portability', system: 'Suomalaisen lasin vuosikirja 2026' },
+    profile: { id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, role: u.role, city: u.city, website: u.website, bio: u.bio, createdAt: u.createdAt, consents: u.consents, consentTimestamp: u.consentTimestamp },
+    works: myWorks.map(w => ({ ...w, passwordHash: undefined }))
+  };
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lasi26_omat_tiedot_${u.lastName.toLowerCase()}_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  toast('Tietosi viety JSON-tiedostona.', 'success');
+}
+
+/* ── GDPR: Poista tili ── */
+function deleteAccount() {
+  if (!confirm('Haluatko varmasti poistaa tilisi ja kaikki teostietosi? Tätä ei voi peruuttaa.')) return;
+  const id = DB.currentUser.id;
+  DB.users = DB.users.filter(u => u.id !== id);
+  DB.works = DB.works.filter(w => w.userId !== id);
+  DB.currentUser = null;
+  saveDB();
+  document.getElementById('page-app').classList.remove('visible');
+  document.getElementById('page-landing').style.display = '';
+  toast('Tilisi ja kaikki tietosi on poistettu.', 'info');
+}
+
+/* ============================================================
+  TEOSTEN SYÖTTÖ — ASKELSIN
+============================================================ */
+function buildTechniqueGrid() {
+  const grid = document.getElementById('technique-grid');
+  if (!grid) return;
+  grid.innerHTML = TECHNIQUES.map(t =>
+    `<div class="technique-chip" onclick="toggleTechnique(this,'${t}')">${t}</div>`
+  ).join('');
+}
+
+function toggleTechnique(el, name) {
+  el.classList.toggle('selected');
+}
+
+function getSelectedTechniques() {
+  return Array.from(document.querySelectorAll('.technique-chip.selected')).map(el => el.textContent);
+}
+
+function goStep(n) {
+  /* Validoi nykyinen vaihe ennen etenemistä */
+  if (n > submitCurrentStep) {
+    if (!validateStep(submitCurrentStep)) return;
+  }
+  /* Päivitä askelsin */
+  for (let i = 1; i <= 5; i++) {
+    const dot   = document.getElementById(`sdot-${i}`);
+    const label = document.getElementById(`slabel-${i}`);
+    const conn  = document.getElementById(`sconn-${i}`);
+    dot.classList.toggle('active', i === n);
+    dot.classList.toggle('done', i < n);
+    dot.textContent = i < n ? '✓' : i;
+    label.classList.toggle('active', i === n);
+    if (conn) conn.classList.toggle('done', i < n);
+    document.getElementById(`step-${i}`).classList.toggle('active', i === n);
+  }
+  submitCurrentStep = n;
+  if (n === 5) buildSummary();
+}
+
+function validateStep(n) {
+  if (n === 1) {
+    if (!document.getElementById('w-title').value.trim()) {
+      toast('Anna teokselle nimi.', 'error'); return false;
+    }
+    if (!document.getElementById('w-type').value) {
+      toast('Valitse teostyyppi.', 'error'); return false;
+    }
+  }
+  if (n === 3) {
+    if (getSelectedTechniques().length === 0) {
+      toast('Valitse vähintään yksi tekniikka.', 'error'); return false;
+    }
+    if (!document.getElementById('w-desc').value.trim()) {
+      toast('Kirjoita lyhyt kuvaus teoksesta.', 'error'); return false;
+    }
+  }
+  return true;
+}
+
+function buildSummary() {
+  const title    = document.getElementById('w-title').value;
+  const type     = document.getElementById('w-type').value;
+  const year     = document.getElementById('w-year').value;
+  const techs    = getSelectedTechniques().join(', ') || '—';
+  const desc     = document.getElementById('w-desc').value.slice(0, 120);
+  const consent  = document.querySelector('input[name="pub-consent"]:checked');
+  const conLabel = { yes: 'Painettu + digitaali', digital: 'Vain digitaali', portfolio: 'Vain portfolio' };
+  document.getElementById('submission-summary').innerHTML = `
+    <table style="width:100%;font-size:0.8125rem;border-collapse:collapse">
+      <tr><td style="padding:5px 0;color:var(--c-steel);width:120px">Teos</td><td style="color:var(--c-ink);font-family:var(--font-display)">${escHtml(title)}</td></tr>
+      <tr><td style="padding:5px 0;color:var(--c-steel)">Tyyppi</td><td>${type} (${year})</td></tr>
+      <tr><td style="padding:5px 0;color:var(--c-steel)">Tekniikat</td><td>${escHtml(techs)}</td></tr>
+      <tr><td style="padding:5px 0;color:var(--c-steel)">Julkaisulupa</td><td>${consent ? conLabel[consent.value] : '—'}</td></tr>
+      <tr><td style="padding:5px 0;color:var(--c-steel)">Kuvaus</td><td style="color:var(--c-steel)">"${escHtml(desc)}${desc.length >= 120 ? '…' : ''}"</td></tr>
+      <tr><td style="padding:5px 0;color:var(--c-steel)">Kuvat</td><td>${submitImages.length} kuva${submitImages.length !== 1 ? 'a' : ''} valittu</td></tr>
+    </table>`;
+}
+
+function submitWork() {
+  const c1 = document.getElementById('final-confirm-1').checked;
+  const c2 = document.getElementById('final-confirm-2').checked;
+  if (!c1 || !c2) { toast('Hyväksy molemmat vahvistukset.', 'error'); return; }
+
+  const consent = document.querySelector('input[name="pub-consent"]:checked');
+  const work = {
+    id: uid(),
+    userId:    DB.currentUser.id,
+    title:     document.getElementById('w-title').value.trim(),
+    series:    document.getElementById('w-series').value.trim(),
+    year:      document.getElementById('w-year').value,
+    type:      document.getElementById('w-type').value,
+    h:         +document.getElementById('w-h').value || null,
+    w:         +document.getElementById('w-w').value || null,
+    d:         +document.getElementById('w-d').value || null,
+    weight:    +document.getElementById('w-weight').value || null,
+    location:  document.getElementById('w-location').value.trim(),
+    maker:     document.getElementById('w-maker').value.trim(),
+    images:    submitImages.slice(),
+    techniques: getSelectedTechniques(),
+    materials:  document.getElementById('w-materials').value.trim(),
+    desc:       document.getElementById('w-desc').value.trim(),
+    photocredit: document.getElementById('w-photo-credit').value.trim(),
+    pubConsent: consent ? consent.value : 'portfolio',
+    available:  document.getElementById('w-available').value,
+    price:      +document.getElementById('w-price').value || null,
+    notes:      document.getElementById('w-notes').value.trim(),
+    status:     'pending',
+    createdAt:  new Date().toISOString(),
+    updatedAt:  new Date().toISOString()
+  };
+  DB.works.push(work);
+  saveDB();
+  /* Resetoi lomake */
+  submitImages = [];
+  document.getElementById('preview-grid').innerHTML = '';
+  document.getElementById('validation-results').innerHTML = '';
+  document.querySelectorAll('.technique-chip').forEach(c => c.classList.remove('selected'));
+  ['w-title','w-series','w-materials','w-desc','w-photo-credit','w-location','w-maker','w-notes','w-price'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.querySelectorAll('input[name="pub-consent"]').forEach(r => r.checked = false);
+  refreshDashboard();
+  buildPortfolio();
+  if (DB.currentUser.isAdmin) buildAdminTable();
+  showPage('portfolio');
+  toast(`"${work.title}" lähetetty toimitukselle! Tila: Odottaa.`, 'success');
+}
+
+/* ============================================================
+  KUVAN LATAUS JA VALIDOINTI (SIMULOITU)
+============================================================ */
+function handleFiles(files) {
+  const grid    = document.getElementById('preview-grid');
+  const results = document.getElementById('validation-results');
+  const validations = [];
+  Array.from(files).forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    submitImages.push(file.name);
+    /* Simuloi DPI-validointi */
+    const fakeOk   = Math.random() > 0.25;
+    const fakeDPI  = fakeOk ? Math.floor(Math.random()*200 + 300) : Math.floor(Math.random()*100 + 72);
+    const fakeCMYK = Math.random() > 0.3;
+    const sizeOk   = file.size < 60 * 1024 * 1024;
+    validations.push({ name: file.name, dpi: fakeDPI, cmyk: fakeCMYK, size: sizeOk });
+    /* Esikatselu */
+    const reader = new FileReader();
+    reader.onload = e => {
+      const div = document.createElement('div');
+      div.className = 'image-preview-item';
+      div.innerHTML = `<img src="${e.target.result}" alt="${escHtml(file.name)}">
+        <span class="img-label">${file.name.slice(0,14)}</span>
+        <button class="remove-img" onclick="this.closest('.image-preview-item').remove()">✕</button>`;
+      grid.appendChild(div);
+    };
+    reader.readAsDataURL(file);
+  });
+  /* Näytä validointitulokset */
+  results.innerHTML = validations.map(v => {
+    const dpiOk = v.dpi >= 300;
+    return `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:0.8rem">
+      <span style="color:var(--c-steel);max-width:160px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${escHtml(v.name)}</span>
+      <span class="validation-badge ${dpiOk ? 'vb-ok' : 'vb-error'}">${v.dpi} DPI ${dpiOk ? '✓' : '✗'}</span>
+      <span class="validation-badge ${v.cmyk ? 'vb-ok' : 'vb-warn'}">${v.cmyk ? 'CMYK ✓' : 'RGB – muunna'}</span>
+      <span class="validation-badge ${v.size ? 'vb-ok' : 'vb-error'}">${v.size ? 'Koko OK' : 'Liian suuri'}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ── Drag & drop ── */
+const uploadZone = document.getElementById('upload-zone');
+if (uploadZone) {
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault(); uploadZone.classList.remove('drag-over');
+    handleFiles(e.dataTransfer.files);
+  });
+}
+
+/* ============================================================
+  ADMIN-PANEELI
+============================================================ */
+function buildAdminTable(filter = adminFilter) {
+  adminFilter = filter;
+  let works = DB.works;
+  if (filter !== 'all') works = works.filter(w => w.status === filter);
+  const tbody = document.getElementById('admin-tbody');
+  if (works.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:var(--sp-8);color:var(--c-steel)">Ei syötteitä.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = works.map(w => {
+    const author = DB.users.find(u => u.id === w.userId);
+    const aName = author ? `${author.firstName} ${author.lastName}` : '—';
+    const statusMap = { draft:'sb-draft Luonnos', pending:'sb-pending Odottaa', approved:'sb-approved Hyväksytty', rejected:'sb-rejected Hylätty', validated:'sb-valid Validoitu' };
+    const [cls, lbl] = (statusMap[w.status] || 'sb-draft Luonnos').split(' ');
+    return `<tr>
+      <td><div class="truncate" style="max-width:160px;font-family:var(--font-display)">${escHtml(w.title)}</div></td>
+      <td>${escHtml(aName)}</td>
+      <td style="font-size:0.75rem">${w.type || '—'}</td>
+      <td>${w.year}</td>
+      <td style="text-align:center">${(w.images||[]).length}</td>
+      <td style="font-size:0.7rem">${w.pubConsent || '—'}</td>
+      <td><span class="status-badge ${cls}">${lbl}</span></td>
+      <td><div class="action-cell">
+        ${w.status !== 'approved' ? `<button class="btn btn-ghost btn-sm" onclick="adminSetStatus('${w.id}','approved')">✓ Hyväksy</button>` : ''}
+        ${w.status !== 'rejected' ? `<button class="btn btn-danger btn-sm" onclick="adminSetStatus('${w.id}','rejected')">✗ Hylkää</button>` : ''}
+        ${w.status === 'rejected' ? `<button class="btn btn-ghost btn-sm" onclick="adminSetStatus('${w.id}','pending')">↩ Palauta</button>` : ''}
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterAdmin(filter) {
+  document.querySelectorAll('[data-filter]').forEach(b => {
+    b.className = b.dataset.filter === filter ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+  });
+  buildAdminTable(filter);
+}
+
+function adminSetStatus(id, status) {
+  const work = DB.works.find(w => w.id === id);
+  if (!work) return;
+  work.status = status;
+  work.updatedAt = new Date().toISOString();
+  saveDB();
+  buildAdminTable();
+  buildPublicationPage();
+  refreshDashboard();
+  const labels = { approved: 'Hyväksytty', rejected: 'Hylätty', pending: 'Palautettu odottamaan' };
+  toast(`"${work.title}" — ${labels[status]}.`, status === 'approved' ? 'success' : 'info');
+}
+
+/* ============================================================
+  APUFUNKTIOT
+============================================================ */
+function escHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateCharCount(el, countId, max) {
+  const n = el.value.length;
+  const c = document.getElementById(countId);
+  if (!c) return;
+  c.textContent = `${n} / ${max}`;
+  c.className = 'char-count' + (n > max ? ' over' : n > max * 0.85 ? ' warn' : '');
+}
+
+function scrollToId(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  return false;
+}
+
+function showPrivacy() {
+  closeAuth();
+  setTimeout(() => {
+    document.getElementById('page-landing').style.display = 'none';
+    // näytä privacy suoraan, tai avaa modaali
+    toast('Tietosuojakäytäntö on luettavissa myös kirjautuneena käyttäjänä kohdassa Tietosuoja.', 'info');
+    document.getElementById('page-landing').style.display = '';
+    openAuth('register');
+  }, 300);
+}
+
+/* ============================================================
+  KÄYNNISTYS
+============================================================ */
+loadDB();
+if (DB.currentUser) {
+  /* Jos sessio on tallessa, siirry suoraan sovellukseen */
+  enterApp();
+} else {
+  document.getElementById('page-landing').style.display = '';
+}
+</script>
+</body>
+</html>
